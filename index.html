@@ -688,12 +688,11 @@ function telaEntrar() {
   h += '<h1>Inventário</h1>';
   if (entrada.erro) h += '<div class="erro-box" style="margin-top:14px">' + esc(entrada.erro) + '</div>';
   if (entrada.passo === 1) {
-    h += '<p class="sub" style="margin:0 0 20px">Digite o código que o auditor passou para a equipe.</p>';
+    h += '<p class="sub" style="margin:0 0 20px">Toque em Entrar para começar.</p>';
     h += '<form id="form-entrar">';
     if (!MODO_GOOGLE) {
       h += '<div class="grupo"><label class="rotulo" for="api-url">Endereço do app</label><input class="entrada" id="api-url" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(cfg.apiUrl || '') + '" required></div>';
     }
-    h += '<div class="grupo"><label class="rotulo" for="cod-equipe">Código da equipe</label><input class="entrada" id="cod-equipe" type="password" autocomplete="off" value="' + esc(cfg.codigo || '') + '" required></div>';
     h += '<button class="btn btn-verde btn-bloco" type="submit" id="btn-entrar">Entrar</button></form>';
   } else {
     h += '<p class="sub" style="margin:0 0 20px">Quem está contando, em qual equipe e em qual inventário?</p>';
@@ -733,7 +732,7 @@ function telaEntrar() {
   if (f1) f1.addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (!MODO_GOOGLE) cfg.apiUrl = el('api-url').value.trim();
-    cfg.codigo = el('cod-equipe').value.trim();
+    cfg.codigo = 'livre';
     el('btn-entrar').disabled = true; el('btn-entrar').textContent = 'Entrando…';
     chamar('entrar').then(function (r) {
       guardarEntrada(r); salvarCfg();
@@ -1743,7 +1742,7 @@ function telaAjustes() {
     h += '<p class="sub" style="margin:0 0 12px">Ativo neste aparelho. Você vê as quantidades e o saldo do sistema, gera as fichas, decide as divergências e encerra o inventário.</p><button class="btn" data-acao="sair-admin">Sair do modo auditor</button>';
   } else {
     h += '<p class="sub" style="margin:0 0 12px">Para ver o resultado, gerar as fichas, decidir as divergências e encerrar o inventário.</p>';
-    h += '<form id="form-admin"><label class="rotulo" for="cod-admin">Código do auditor</label><div style="display:flex;gap:8px"><input class="entrada" id="cod-admin" type="password" autocomplete="off" required><button class="btn btn-verde" type="submit">Entrar</button></div></form>';
+    h += '<form id="form-admin"><button class="btn btn-verde" type="submit">Entrar no modo auditor</button></form>';
   }
   h += '</div>';
   h += '<div class="card"><h2>Este aparelho</h2>';
@@ -1755,7 +1754,7 @@ function telaAjustes() {
   var fa = el('form-admin');
   if (fa) fa.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var cod = el('cod-admin').value.trim();
+    var cod = 'livre';
     chamar('entrar', { admin: cod }).then(function (r) {
       if (!r.auditor) { avisar('Código do auditor incorreto.'); return; }
       cfg.admin = cod; salvarCfg(); E.painel = null; E.produtos = null;
