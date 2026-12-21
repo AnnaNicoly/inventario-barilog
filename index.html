@@ -360,6 +360,38 @@ main:has(.ger){max-width:1440px}
   .rodape-salvar .dentro .btn{flex:0 0 340px}
   .rodape-salvar .dica{margin:0;text-align:left}
 }
+
+/* Computador: uma ficha grande por vez */
+.fg{max-width:980px;margin:0 auto}
+.fg-grade{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.fg-chip{min-width:44px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--borda2);background:#fff;font-weight:700;font-size:14px;color:var(--suave)}
+.fg-chip.contada{background:var(--ok-claro);border-color:#86D9A3;color:var(--ok)}
+.fg-chip.rasc{background:#FFF3E3;border-color:#F0B778;color:#9A4A0B}
+.fg-chip.atual{outline:3px solid var(--verde);outline-offset:1px;color:var(--verde)}
+.fg-legenda{display:flex;gap:16px;font-size:12px;color:var(--suave);margin:-6px 0 14px}
+.fg-legenda i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px;border:1px solid var(--borda2)}
+.fg-card{padding:24px 28px}
+.fg-topo{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.fg-num{font-size:34px;font-weight:800;color:var(--verde);flex:1}
+.fg-ir{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--suave)}
+.fg-ir input{width:90px;height:44px;border:1px solid var(--borda2);border-radius:10px;padding:0 10px;font-size:16px}
+.fg-sec{font-size:13px;font-weight:700;color:var(--suave);text-transform:uppercase;letter-spacing:.04em;margin:20px 0 8px}
+.fg-prod{display:flex;align-items:center;gap:16px;padding:14px 16px;border:2px dashed var(--borda2);border-radius:14px;background:#FBFAF7}
+.fg-prod b{font-size:22px;display:block}
+.fg-prod span{font-size:14px;color:var(--suave)}
+.fg-prod .btn{margin-left:auto;flex:none}
+.fg-escolher{width:100%;height:76px;font-size:20px;border-radius:14px}
+.fg-pallet{border:1px solid var(--borda);border-radius:14px;padding:16px 18px;margin-top:12px;background:#fff}
+.fg-pal-cab{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:16px;color:var(--verde);margin-bottom:10px}
+.fg-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.fg-campo span{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
+.fg-campo input{width:100%;height:60px;border:2px solid var(--borda2);border-radius:12px;padding:0 14px;font-size:24px;font-weight:700;background:#fff}
+.fg-campo input:focus{outline:0;border-color:var(--verde);box-shadow:0 0 0 3px var(--verde-claro)}
+.fg-campo input.vazio-obr{border-color:#D9962B;background:#FFF9EC}
+.fg-acoes{display:flex;gap:12px;align-items:center;margin-top:24px;flex-wrap:wrap}
+.fg-acoes .btn{height:58px;font-size:17px;padding:0 26px;border-radius:14px}
+.fg-salvo{padding:12px 14px;border-radius:12px;background:var(--ok-claro);color:var(--ok);font-size:14px;margin-bottom:6px}
+.fg-aviso{margin-top:12px}
 .lote2 .tirar{border:0;background:transparent;color:var(--suave);font-size:14px;font-weight:600;height:32px}
 .dica-lote{font-size:12px;color:var(--ambar);margin-top:8px;display:none}
 .item.alterado .dica-lote{display:block}
@@ -794,6 +826,12 @@ function desenharContagem() {
   else if (eq === 3 && !total) h += '<div class="info-box">Nenhuma ficha precisa de 3ª contagem por enquanto. Elas aparecem aqui quando a 1ª e a 2ª contagem não batem.</div>';
   h += '<div class="card resumo-contagem"><div class="progresso-txt"><span>' + NOME_EQUIPE[eq] + ' · ' + eq + 'ª contagem: ' + feitos + ' de ' + plural(total, 'ficha', 'fichas') + '</span><span>Contagem às cegas</span></div>';
   h += '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctFeito + '" aria-label="Fichas contadas pela equipe"><div style="width:' + pctFeito + '%"></div></div></div>';
+  if (modoForm()) {
+    h += '<div id="area-form">' + fichaGrandeHtml() + '</div>';
+    el('tela').innerHTML = h;
+    medirTopo(); atualizarRodape(); focarFicha();
+    return;
+  }
   h += '<div class="ferramentas" id="ferramentas"><div class="busca"><label class="campo-busca">' + ICONE_BUSCA + '<input id="busca-contagem" type="search" placeholder="Buscar nº da ficha, nome ou código" aria-label="Buscar ficha ou produto" value="' + esc(E.buscaContagem) + '"></label>';
   h += '</div>';
   var nPend = c.itens.filter(function (i) { return i.situacao === 'Pendente'; }).length;
@@ -809,6 +847,87 @@ function desenharContagem() {
   el('busca-contagem').addEventListener('input', function (e) { E.buscaContagem = e.target.value; redesenharLista(); });
 }
 
+
+/* ---------------- Computador: uma ficha grande por vez ---------------- */
+function modoForm() { return window.innerWidth >= 900 && !!E.contagem && E.contagem.itens.length > 0; }
+function fichaAtualItem() {
+  var it = itemPorFicha(E.fichaAtual);
+  if (!it) {
+    var itens = E.contagem.itens;
+    it = itens.filter(function (x) { return x.situacao === 'Pendente' && !itemAlterado(x.ficha); })[0] || itens[0];
+    E.fichaAtual = it.ficha;
+  }
+  return it;
+}
+function proximaFicha(f) {
+  var itens = E.contagem.itens, k = -1;
+  itens.forEach(function (x, n) { if (x.ficha === Number(f)) k = n; });
+  for (var n = k + 1; n < itens.length; n++) if (itens[n].situacao === 'Pendente' && !itemAlterado(itens[n].ficha)) return itens[n].ficha;
+  return itens[k + 1] ? itens[k + 1].ficha : Number(f);
+}
+function fichaGrandeHtml() {
+  var it = fichaAtualItem(), n = it.ficha, f = esc(n);
+  var r = E.rascunho[n], px = r && r.produto ? produtoPorId(r.produto) : null;
+  var h = '<div class="fg"><div class="fg-grade">';
+  E.contagem.itens.forEach(function (x) {
+    var cls = 'fg-chip' + (itemAlterado(x.ficha) ? ' rasc' : (x.situacao === 'Contada' ? ' contada' : '')) + (x.ficha === n ? ' atual' : '');
+    h += '<button class="' + cls + '" data-acao="fg-ir-chip" data-f="' + x.ficha + '" aria-label="' + esc(fichaTxt(x.ficha)) + '">' + x.ficha + '</button>';
+  });
+  h += '</div><div class="fg-legenda"><span><i style="background:#fff"></i>Falta contar</span><span><i style="background:var(--ok-claro)"></i>Já salva</span><span><i style="background:#FFF3E3"></i>Digitada, não salva</span></div>';
+  h += '<div class="card fg-card" id="ficha-grande">';
+  h += '<div class="fg-topo"><button class="btn" data-acao="fg-ant">‹ Anterior</button><div class="fg-num">' + esc(fichaTxt(n)) + '</div>' +
+       '<label class="fg-ir">Ir para a ficha<input id="fg-ir" type="number" min="1" inputmode="numeric" aria-label="Número da ficha"></label>' +
+       '<button class="btn" data-acao="fg-prox">Próxima ›</button></div>';
+  h += '<div class="item-status" style="margin:0 0 4px">' + seloStatus(it.situacao) + (it.ultimoPor ? '<span> · ' + esc(it.ultimoPor) + ', ' + esc(hora(it.ultimoEm)) + '</span>' : '') + '</div>';
+  if (it.aviso) h += '<div class="info-box fg-aviso">' + esc(it.aviso) + '</div>';
+  if (!it.podeContar) { h += '</div></div>'; return h; }
+  if (it.situacao === 'Contada' && !px) {
+    var sv = it.produto;
+    h += '<div class="fg-salvo">Já salva: ' + (sv ? esc(sv.descricao) + ' · ' : '') + plural(it.pallets || 0, 'pallet', 'pallets') + (it.locais && it.locais.length ? ' (' + esc(it.locais.join(', ')) + ')' : '') + '. Para contar de novo, escolha o produto abaixo.</div>';
+  }
+  h += '<div class="fg-sec">1. Produto</div>';
+  if (!px) h += '<button class="btn btn-escuro fg-escolher" id="fg-escolher" data-acao="escolher-produto" data-f="' + f + '">Escolher o produto (código ou nome)</button>';
+  else h += '<div class="fg-prod"><div><b>' + esc(px.descricao) + '</b><span>' + esc(subProduto(px)) + '</span></div><button class="btn" data-acao="escolher-produto" data-f="' + f + '">Trocar produto</button></div>';
+  if (px) {
+    h += '<div class="fg-sec">2. Pallets deste produto nesta ficha</div>';
+    r.linhas.forEach(function (ln, k) {
+      h += '<div class="fg-pallet"><div class="fg-pal-cab"><span>Pallet ' + (k + 1) + '</span>' +
+           (r.linhas.length > 1 ? '<button class="tirar" data-acao="tirar-lote" data-f="' + f + '" data-i="' + k + '">Remover este pallet</button>' : '') + '</div><div class="fg-campos">';
+      h += '<label class="fg-campo"><span>Quantidade de produtos *</span><input type="number" inputmode="numeric" min="0" step="1" data-campo="qtd" data-f="' + f + '" data-i="' + k + '" value="' + (ln.qtd === null || ln.qtd === undefined ? '' : ln.qtd) + '"></label>';
+      h += '<label class="fg-campo"><span>Endereço do pallet *</span><input data-campo="local" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.local || '') + '" autocomplete="off" autocapitalize="characters" placeholder="Ex.: B10-1"></label>';
+      if (px.controlaValidade) {
+        h += '<label class="fg-campo"><span>Lote *</span><input data-campo="lote" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.lote || '') + '" autocapitalize="characters"></label>';
+        h += '<label class="fg-campo"><span>Validade *</span><input type="date" data-campo="validade" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.validade || '') + '"></label>';
+      }
+      h += '</div></div>';
+    });
+    h += '<div style="margin-top:12px"><button class="btn" data-acao="mais-lote" data-f="' + f + '">+ Outro pallet deste produto</button> <button class="link-btn" data-acao="limpar-ficha" data-f="' + f + '">Limpar esta ficha</button></div>';
+  }
+  if (E.errosItem[n]) h += '<div class="aviso-box fg-aviso">' + esc(E.errosItem[n]) + '</div>';
+  var prox = proximaFicha(n);
+  h += '<div class="fg-acoes"><button class="btn btn-escuro" id="fg-salvar-prox" data-acao="fg-salvar-prox"' + (E.salvando ? ' disabled' : '') + '>' + (prox !== n ? 'Salvar e ir para a ' + esc(fichaTxt(prox).toLowerCase()) : 'Salvar') + '</button>' +
+       '<button class="btn" data-acao="fg-salvar"' + (E.salvando ? ' disabled' : '') + '>Só salvar</button></div>';
+  h += '</div></div>';
+  return h;
+}
+function desenharFicha() { var a = el('area-form'); if (a) { a.innerHTML = fichaGrandeHtml(); focarFicha(); } }
+function focarFicha() {
+  var b = el('fg-escolher');
+  if (b) { b.focus(); return; }
+  var campos = Array.prototype.slice.call(document.querySelectorAll('#ficha-grande input[data-campo]'));
+  var vazio = campos.filter(function (c) { return !c.value; })[0];
+  if (vazio) vazio.focus();
+}
+function irParaFicha(n) {
+  n = Number(n);
+  if (!itemPorFicha(n)) { avisar('Essa ficha não existe.'); return; }
+  E.fichaAtual = n; desenharFicha();
+}
+function salvarFichaAtual(irProxima) {
+  var n = E.fichaAtual;
+  salvarContagem(n, irProxima ? proximaFicha(n) : n);
+}
+
 function listaContagemHtml() {
   var vis = itensVisiveis();
   if (!vis.length) return '<div class="vazio">' + (E.filtroContagem === 'pendentes' && E.contagem.itens.length ? 'Sua equipe já contou todas as fichas. ' + ICONE_OK : 'Nenhuma ficha aqui.') + '</div>';
@@ -820,7 +939,7 @@ function medirTopo() {
   if (t) document.documentElement.style.setProperty('--h-topo', t.offsetHeight + 'px');
   if (f) document.documentElement.style.setProperty('--h-ferr', f.offsetHeight + 'px');
 }
-function redesenharLista() { var l = el('lista-contagem'); if (l) l.innerHTML = listaContagemHtml(); }
+function redesenharLista() { if (el('area-form')) { desenharFicha(); return; } var l = el('lista-contagem'); if (l) l.innerHTML = listaContagemHtml(); }
 
 function cartaoItem(it) {
   var r = E.rascunho[it.ficha];
@@ -909,6 +1028,7 @@ function passoHtml(f, i, qtd) {
 function itemPorFicha(f) { f = Number(f); return E.contagem && E.contagem.itens.filter(function (i) { return i.ficha === f; })[0]; }
 
 function redesenharItem(f) {
+  if (el('area-form')) { desenharFicha(); return; }
   var it = itemPorFicha(f), velho = el('item-' + f);
   if (!it || !velho) return;
   var tmp = document.createElement('div'); tmp.innerHTML = cartaoItem(it);
@@ -920,6 +1040,8 @@ function marcarAlterado(f) {
   if (c) c.classList.toggle('alterado', itemAlterado(f));
   if (E.errosItem[f]) { delete E.errosItem[f]; var er = c && c.querySelector('.item-erro'); if (er) er.remove(); }
   gravarRascunho(); atualizarRodape();
+  var chip = document.querySelector('.fg-chip[data-f="' + f + '"]');
+  if (chip) { chip.classList.toggle('rasc', itemAlterado(f)); }
 }
 
 function mudarQtd(f, i, delta) {
@@ -934,6 +1056,7 @@ function mudarQtd(f, i, delta) {
 
 function atualizarRodape() {
   var n = qtdAlterados(), b = el('btn-salvar'), d = el('dica-salvar');
+  var g1 = el('fg-salvar-prox'); if (g1) g1.disabled = !!E.salvando;
   if (!b) return;
   var enc = E.contagem && E.contagem.inventario.status === 'encerrado';
   b.disabled = !n || E.salvando || enc;
@@ -941,9 +1064,10 @@ function atualizarRodape() {
   d.textContent = n ? 'Os números ficam guardados neste aparelho até você salvar.' : 'Escolha o produto, depois informe o endereço e a quantidade de cada pallet.';
 }
 
-function montarEnvio() {
+function montarEnvio(soFicha) {
   var itens = [], erros = {};
   Object.keys(E.rascunho).forEach(function (f) {
+    if (soFicha && Number(f) !== Number(soFicha)) return;
     if (!itemAlterado(f)) return;
     var it = itemPorFicha(f); if (!it || !it.podeContar) return;
     var r = E.rascunho[f], px = r.produto ? produtoPorId(r.produto) : null;
@@ -966,11 +1090,14 @@ function montarEnvio() {
   return { itens: itens, erros: erros };
 }
 
-function salvarContagem() {
-  var m = montarEnvio();
+function salvarContagem(soFicha, irPara) {
+  var m = montarEnvio(soFicha);
   E.errosItem = m.erros;
-  if (Object.keys(m.erros).length) { redesenharLista(); avisar('Confira as fichas marcadas em vermelho.'); }
-  if (!m.itens.length) return;
+  if (Object.keys(m.erros).length) { redesenharLista(); avisar(soFicha ? m.erros[soFicha] : 'Confira as fichas marcadas em vermelho.'); }
+  if (!m.itens.length) {
+    if (soFicha && !Object.keys(m.erros).length) { avisar('Nada digitado nesta ficha.'); if (irPara && irPara !== soFicha) { E.fichaAtual = irPara; desenharFicha(); } }
+    return;
+  }
   E.salvando = true; atualizarRodape();
   chamar('salvarContagens', { inventario: cfg.inventario, contador: cfg.nome, equipe: cfg.equipe, itens: m.itens }).then(function (r) {
     r.salvos.forEach(function (f) { delete E.rascunho[f]; });
@@ -978,10 +1105,11 @@ function salvarContagem() {
     gravarRascunho();
     E.contagem.itens = r.itens; E.contagem.inventario = r.inventario;
     E.salvando = false;
+    if (irPara && !r.rejeitados.length) E.fichaAtual = irPara;
     if (E.tela === 'contagem') desenharContagem();
     var msg = plural(r.salvos.length, 'ficha salva', 'fichas salvas') + ' na planilha.';
     if (r.rejeitados.length) msg += ' ' + plural(r.rejeitados.length, 'não foi salva', 'não foram salvas') + ': veja em Não salvas.';
-    if (r.rejeitados.length) { E.filtroContagem = 'meus'; if (E.tela === 'contagem') desenharContagem(); }
+    if (r.rejeitados.length && !el('area-form')) { E.filtroContagem = 'meus'; if (E.tela === 'contagem') desenharContagem(); }
     avisar(msg);
   }).catch(function (e) {
     E.salvando = false; atualizarRodape();
@@ -1655,6 +1783,15 @@ document.addEventListener('keydown', function (e) {
     if (p1) { e.preventDefault(); p1.click(); }
     return;
   }
+  if (t && t.id === 'fg-ir') { e.preventDefault(); if (t.value) irParaFicha(t.value); return; }
+  if (t && t.matches && t.matches('#ficha-grande input[data-campo]')) {
+    e.preventDefault();
+    var cs = Array.prototype.slice.call(document.querySelectorAll('#ficha-grande input[data-campo]'));
+    var k2 = cs.indexOf(t);
+    if (k2 < cs.length - 1) cs[k2 + 1].focus();
+    else { var bs = el('fg-salvar-prox'); if (bs && !bs.disabled) bs.click(); }
+    return;
+  }
   if (t && t.matches && t.matches('.item input[data-campo]')) {
     e.preventDefault();
     var campos = Array.prototype.slice.call(t.closest('.item').querySelectorAll('input[data-campo]'));
@@ -1698,6 +1835,11 @@ document.addEventListener('click', function (e) {
     case 'camera-produto': fecharModal(); abrirCamera(); break;
     case 'limpar-ficha': delete E.rascunho[f]; gravarRascunho(); redesenharItem(f); atualizarRodape(); break;
     case 'salvar': salvarContagem(); break;
+    case 'fg-salvar': salvarFichaAtual(false); break;
+    case 'fg-salvar-prox': salvarFichaAtual(true); break;
+    case 'fg-ir-chip': irParaFicha(f); break;
+    case 'fg-ant': irParaFicha(E.fichaAtual - 1); break;
+    case 'fg-prox': irParaFicha(E.fichaAtual + 1); break;
     case 'camera': abrirCamera(); break;
     case 'recarregar-contagem': telaContagem(true); break;
     case 'recarregar-produtos': telaProdutos(true); break;
