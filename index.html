@@ -327,6 +327,7 @@ main:has(.ger){max-width:1440px}
 .item.alterado .lote2 .mini input:invalid{border-color:#D9962B;background:#FFF9EC}
 .lote2 .passo{margin-top:0}
 .acoes-ficha{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
+.rot-qtd{font-size:13px;color:var(--suave,#5b6472);margin:6px 0 4px}
 .lista-pick{margin-top:10px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
 .pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--borda2);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
 .pick b{font-size:15px}
@@ -813,7 +814,7 @@ function cartaoItem(it) {
       var vencido = ln.validade && ln.validade < hojeISO();
       h += '<div class="lote2"><div class="cab"><span>Pallet ' + (i + 1) + '</span>';
       if (r.linhas.length > 1) h += '<button class="tirar" data-acao="tirar-lote" data-f="' + f + '" data-i="' + i + '" aria-label="Remover este pallet">Remover</button>';
-      h += '</div>' + passoHtml(it.ficha, i, ln.qtd);
+      h += '</div><div class="rot-qtd">Quantas unidades do produto tem neste pallet?</div>' + passoHtml(it.ficha, i, ln.qtd);
       h += '<div class="campos"><div class="mini"><label for="loc-' + f + '-' + i + '">Endereço do pallet *</label><input id="loc-' + f + '-' + i + '" required data-campo="local" data-f="' + f + '" data-i="' + i + '" value="' + esc(ln.local || '') + '" autocapitalize="characters" autocomplete="off" maxlength="30" placeholder="Ex.: B10-1"></div></div>';
       if (px.controlaValidade) {
         h += '<div class="campos"><div class="mini"><label for="lote-' + f + '-' + i + '">Lote</label><input id="lote-' + f + '-' + i + '" required data-campo="lote" data-f="' + f + '" data-i="' + i + '" value="' + esc(ln.lote || '') + '" autocapitalize="characters" maxlength="40"></div>';
@@ -874,7 +875,7 @@ function pegarProduto(f, pid) {
 function passoHtml(f, i, qtd) {
   var v = qtd === null || qtd === undefined ? '' : qtd;
   return '<div class="passo"><button class="menos" data-acao="menos" data-f="' + f + '" data-i="' + i + '" aria-label="Diminuir">−</button>' +
-    '<input type="number" inputmode="numeric" min="0" step="1" placeholder="Qtd" aria-label="Quantidade" data-campo="qtd" data-f="' + f + '" data-i="' + i + '" value="' + v + '">' +
+    '<input type="number" inputmode="numeric" min="0" step="1" placeholder="Quantidade de produtos" aria-label="Quantidade de produtos neste pallet" data-campo="qtd" data-f="' + f + '" data-i="' + i + '" value="' + v + '">' +
     '<button class="mais" data-acao="mais" data-f="' + f + '" data-i="' + i + '" aria-label="Aumentar">+</button></div>';
 }
 
@@ -1175,6 +1176,7 @@ function calcBI(linhas, ignorar) {
     var lc = r.locais[loc] = r.locais[loc] || { nome: loc, fichas: 0, finais: 0, semDiv: 0, grupos: {} };
     lc.fichas++; lc.grupos[g] = (lc.grupos[g] || 0) + 1;
     if (!FINAL[l.status]) return;
+    if (l.subordinada || l.aguardaGrupo) return;
     r.finais++; lc.finais++;
     if (!l.divergencia) { r.semDiv++; lc.semDiv++; return; }
     r.diverg++;
@@ -1391,7 +1393,7 @@ function linhasTabela(s) {
     if (!enc && (l.c1 != null || l.c2 != null || l.c3 != null)) acao = '<button class="g-btn mini' + (urgente ? ' forte' : '') + '" data-acao="decidir" data-f="' + l.ficha + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : l.faltaMotivo ? 'Causa' : 'Abrir') + '</button>';
     var g = grupoDe(l);
     return '<tr class="' + (urgente ? 'urg' : '') + '"><td class="n">' + String(l.ficha).padStart(3, '0') + '</td><td><b>' + (l.descricao ? esc(l.descricao) : '<span class="g-traco">—</span>') + '</b></td><td>' + esc(l.locais && l.locais.length ? l.locais.join(' / ') : (l.local || '')) + '</td>' +
-      '<td class="n">' + n(l.c1) + '</td><td class="n">' + n(l.c2) + '</td><td class="n">' + n(l.c3) + '</td><td class="n"><b>' + n(l.aceita) + '</b></td>' +
+      '<td class="n">' + n(l.c1) + '</td><td class="n">' + n(l.c2) + '</td><td class="n">' + n(l.c3) + '</td><td class="n"><b>' + n(l.aceita) + '</b>' + (l.nGrupo > 1 ? (l.subordinada ? '<div class="g-traco" style="font-size:11px">parte do produto (ficha ' + String(l.lider).padStart(3, '0') + ')</div>' : '<div class="g-traco" style="font-size:11px">' + (l.aguardaGrupo ? 'soma de ' + l.nGrupo + ' fichas: aguardando todas' : 'soma de ' + l.nGrupo + ' fichas = ' + l.totalProduto) + '</div>') : '') + '</td>' +
       '<td class="n">' + (l.saldoInformado ? l.saldo : '<span class="g-traco" title="Sem saldo na aba Esperado">0*</span>') + '</td>' +
       '<td class="n ' + (l.ajuste < 0 ? 'ruim' : '') + '">' + (l.ajuste == null ? n(null) : sinal(l.ajuste)) + '</td>' +
       '<td class="n ' + (l.valor < 0 ? 'ruim' : '') + '">' + (l.valor == null ? n(null) : moedaCurta(l.valor)) + '</td>' +
