@@ -764,16 +764,28 @@ function guardarEntrada(r) { E.usuarios = r.usuarios; E.inventarios = r.inventar
    Contagem (às cegas, por ficha)
    ================================================================ */
 function chaveRascunho() { return 'inv.rascunho.' + cfg.inventario + '.' + cfg.nome + '.' + cfg.equipe; }
-function carregarRascunho() { E.rascunho = LS.ler(chaveRascunho(), {}); }
+function carregarRascunho() {
+  E.rascunho = LS.ler(chaveRascunho(), {});
+  // rascunhos do modelo antigo (produto na ficha, endereço em cada linha) passam para o novo
+  Object.keys(E.rascunho).forEach(function (k) {
+    var r = E.rascunho[k];
+    if (!r || !Object.prototype.hasOwnProperty.call(r, 'produto')) return;
+    var ls = r.linhas || [];
+    r.local = (ls[0] && ls[0].local) || '';
+    r.linhas = ls.map(function (l) { return { produto: r.produto, qtd: l.qtd, lote: l.lote, validade: l.validade }; });
+    if (!r.linhas.length) r.linhas = [novaLinha()];
+    delete r.produto;
+  });
+}
 function gravarRascunho() { LS.gravar(chaveRascunho(), E.rascunho); }
 function itemAlterado(f) {
   var r = E.rascunho[f];
-  return !!(r && (r.produto || (r.linhas && r.linhas.some(function (l) { return l.qtd !== null && l.qtd !== '' && l.qtd !== undefined; }))));
+  return !!(r && (String(r.local || '').trim() || (r.linhas && r.linhas.some(function (l) { return l.produto || (l.qtd !== null && l.qtd !== '' && l.qtd !== undefined); }))));
 }
 function qtdAlterados() { return Object.keys(E.rascunho).filter(itemAlterado).length; }
-function novaLinha() { return { qtd: null, local: '', lote: '', validade: '' }; }
+function novaLinha() { return { produto: '', qtd: null, lote: '', validade: '' }; }
 function rascunhoDe(item) {
-  if (!E.rascunho[item.ficha]) E.rascunho[item.ficha] = { produto: '', linhas: [novaLinha()] };
+  if (!E.rascunho[item.ficha]) E.rascunho[item.ficha] = { local: '', linhas: [novaLinha()] };
   var r = E.rascunho[item.ficha];
   if (!r.linhas || !r.linhas.length) r.linhas = [novaLinha()];
   return r;
@@ -809,8 +821,10 @@ function itensVisiveis() {
     if (E.filtroContagem === 'contadas' && it.situacao !== 'Contada') return false;
     if (E.filtroContagem === 'meus' && !itemAlterado(it.ficha)) return false;
     var rr = E.rascunho[it.ficha];
-    var pr = (rr && rr.produto && produtoPorId(rr.produto)) || it.produto || {};
-    if (b && norm(pr.descricao).indexOf(b) < 0 && norm(pr.codigo).indexOf(b) < 0 && String(it.ficha) !== b.replace(/^0+/, '')) return false;
+    var lista = ((rr && rr.linhas) || []).map(function (l) { return l.produto ? produtoPorId(l.produto) : null; }).filter(Boolean);
+    if (!lista.length) lista = it.produtos || [];
+    var achou = lista.some(function (p) { return norm(p.descricao).indexOf(b) >= 0 || norm(p.codigo).indexOf(b) >= 0; });
+    if (b && !achou && String(it.ficha) !== b.replace(/^0+/, '')) return false;
     return true;
   });
 }
@@ -867,7 +881,6 @@ function proximaFicha(f) {
 }
 function fichaGrandeHtml() {
   var it = fichaAtualItem(), n = it.ficha, f = esc(n);
-  var r = E.rascunho[n], px = r && r.produto ? produtoPorId(r.produto) : null;
   var h = '<div class="fg"><div class="fg-grade">';
   E.contagem.itens.forEach(function (x) {
     var cls = 'fg-chip' + (itemAlterado(x.ficha) ? ' rasc' : (x.situacao === 'Contada' ? ' contada' : '')) + (x.ficha === n ? ' atual' : '');
@@ -881,28 +894,8 @@ function fichaGrandeHtml() {
   h += '<div class="item-status" style="margin:0 0 4px">' + seloStatus(it.situacao) + (it.ultimoPor ? '<span> · ' + esc(it.ultimoPor) + ', ' + esc(hora(it.ultimoEm)) + '</span>' : '') + '</div>';
   if (it.aviso) h += '<div class="info-box fg-aviso">' + esc(it.aviso) + '</div>';
   if (!it.podeContar) { h += '</div></div>'; return h; }
-  if (it.situacao === 'Contada' && !px) {
-    var sv = it.produto;
-    h += '<div class="fg-salvo">Já salva: ' + (sv ? esc(sv.descricao) + ' · ' : '') + plural(it.pallets || 0, 'pallet', 'pallets') + (it.locais && it.locais.length ? ' (' + esc(it.locais.join(', ')) + ')' : '') + '. Para contar de novo, escolha o produto abaixo.</div>';
-  }
-  h += '<div class="fg-sec">1. Produto</div>';
-  if (!px) h += '<button class="btn btn-escuro fg-escolher" id="fg-escolher" data-acao="escolher-produto" data-f="' + f + '">Escolher o produto (código ou nome)</button>';
-  else h += '<div class="fg-prod"><div><b>' + esc(px.descricao) + '</b><span>' + esc(subProduto(px)) + '</span></div><button class="btn" data-acao="escolher-produto" data-f="' + f + '">Trocar produto</button></div>';
-  if (px) {
-    h += '<div class="fg-sec">2. Pallets deste produto nesta ficha</div>';
-    r.linhas.forEach(function (ln, k) {
-      h += '<div class="fg-pallet"><div class="fg-pal-cab"><span>Pallet ' + (k + 1) + '</span>' +
-           (r.linhas.length > 1 ? '<button class="tirar" data-acao="tirar-lote" data-f="' + f + '" data-i="' + k + '">Remover este pallet</button>' : '') + '</div><div class="fg-campos">';
-      h += '<label class="fg-campo"><span>Quantidade de produtos *</span><input type="number" inputmode="numeric" min="0" step="1" data-campo="qtd" data-f="' + f + '" data-i="' + k + '" value="' + (ln.qtd === null || ln.qtd === undefined ? '' : ln.qtd) + '"></label>';
-      h += '<label class="fg-campo"><span>Endereço do pallet *</span><input data-campo="local" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.local || '') + '" autocomplete="off" autocapitalize="characters" placeholder="Ex.: B10-1"></label>';
-      if (px.controlaValidade) {
-        h += '<label class="fg-campo"><span>Lote *</span><input data-campo="lote" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.lote || '') + '" autocapitalize="characters"></label>';
-        h += '<label class="fg-campo"><span>Validade *</span><input type="date" data-campo="validade" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.validade || '') + '"></label>';
-      }
-      h += '</div></div>';
-    });
-    h += '<div style="margin-top:12px"><button class="btn" data-acao="mais-lote" data-f="' + f + '">+ Outro pallet deste produto</button> <button class="link-btn" data-acao="limpar-ficha" data-f="' + f + '">Limpar esta ficha</button></div>';
-  }
+  if (it.situacao === 'Contada') h += '<div class="fg-salvo">Já salva: ' + resumoSalvo(it) + '. Para contar de novo, preencha abaixo e salve (substitui).</div>';
+  h += corpoFichaHtml(it);
   if (E.errosItem[n]) h += '<div class="aviso-box fg-aviso">' + esc(E.errosItem[n]) + '</div>';
   var prox = proximaFicha(n);
   h += '<div class="fg-acoes"><button class="btn btn-escuro" id="fg-salvar-prox" data-acao="fg-salvar-prox"' + (E.salvando ? ' disabled' : '') + '>' + (prox !== n ? 'Salvar e ir para a ' + esc(fichaTxt(prox).toLowerCase()) : 'Salvar') + '</button>' +
@@ -941,38 +934,45 @@ function medirTopo() {
 }
 function redesenharLista() { if (el('area-form')) { desenharFicha(); return; } var l = el('lista-contagem'); if (l) l.innerHTML = listaContagemHtml(); }
 
-function cartaoItem(it) {
-  var r = E.rascunho[it.ficha];
-  var alterado = itemAlterado(it.ficha);
-  var pode = it.podeContar;
-  var f = esc(it.ficha);
-  var px = r && r.produto ? produtoPorId(r.produto) : null;
-  var mostra = px || it.produto;
-  var h = '<div class="card item' + (alterado ? ' alterado' : '') + '" id="item-' + f + '">';
-  h += '<div class="item-topo"><div class="item-info"><div class="num-ficha">' + fichaTxt(it.ficha) + '</div>';
-  if (mostra) h += '<div class="item-nome">' + esc(mostra.descricao) + '</div><div class="item-sub">' + esc(subProduto(mostra)) + '</div>';
-  else h += '<div class="item-sub">Nenhum produto escolhido</div>';
-  h += '</div></div>';
-  if (pode && !px) {
-    h += '<button class="btn btn-escuro btn-bloco" style="margin-top:12px" data-acao="escolher-produto" data-f="' + f + '">Escolher o produto</button>';
-  } else if (pode) {
-    r.linhas.forEach(function (ln, i) {
-      var vencido = ln.validade && ln.validade < hojeISO();
-      h += '<div class="lote2"><div class="cab"><span>Pallet ' + (i + 1) + '</span>';
-      if (r.linhas.length > 1) h += '<button class="tirar" data-acao="tirar-lote" data-f="' + f + '" data-i="' + i + '" aria-label="Remover este pallet">Remover</button>';
-      h += '</div><div class="rot-qtd">Quantas unidades do produto tem neste pallet?</div>' + passoHtml(it.ficha, i, ln.qtd);
-      h += '<div class="campos"><div class="mini"><label for="loc-' + f + '-' + i + '">Endereço do pallet *</label><input id="loc-' + f + '-' + i + '" required data-campo="local" data-f="' + f + '" data-i="' + i + '" value="' + esc(ln.local || '') + '" autocapitalize="characters" autocomplete="off" maxlength="30" placeholder="Ex.: B10-1"></div></div>';
+/* Corpo da ficha (celular e computador): produtos com a quantidade de cada um e o endereço do pallet */
+function resumoSalvo(it) {
+  if (!it.produtos || !it.produtos.length) return '';
+  return it.produtos.map(function (p) { return esc(p.descricao) + ': ' + p.qtd; }).join(' · ') + (it.local ? ' · endereço ' + esc(it.local) : '');
+}
+function corpoFichaHtml(it) {
+  var f = esc(it.ficha), r = rascunhoDe(it), h = '';
+  r.linhas.forEach(function (ln, k) {
+    var px = ln.produto ? produtoPorId(ln.produto) : null;
+    var vencido = ln.validade && ln.validade < hojeISO();
+    h += '<div class="fg-pallet"><div class="fg-pal-cab"><span>' + (r.linhas.length > 1 ? 'Produto ' + (k + 1) : 'Produto') + '</span>' +
+         (r.linhas.length > 1 ? '<button class="tirar" data-acao="tirar-lote" data-f="' + f + '" data-i="' + k + '">Remover</button>' : '') + '</div>';
+    if (!px) h += '<button class="btn btn-escuro fg-escolher" id="' + (k === 0 ? 'fg-escolher' : 'fg-escolher-' + k) + '" data-acao="escolher-produto" data-f="' + f + '" data-i="' + k + '">Escolher o produto (código ou nome)</button>';
+    else {
+      h += '<div class="fg-prod"><div><b>' + esc(px.descricao) + '</b><span>' + esc(subProduto(px)) + '</span></div><button class="btn" data-acao="escolher-produto" data-f="' + f + '" data-i="' + k + '">Trocar</button></div>';
+      h += '<div class="fg-campos" style="margin-top:12px"><label class="fg-campo"><span>Quantidade *</span><input type="number" inputmode="numeric" min="0" step="1" data-campo="qtd" data-f="' + f + '" data-i="' + k + '" value="' + (ln.qtd === null || ln.qtd === undefined ? '' : ln.qtd) + '"></label>';
       if (px.controlaValidade) {
-        h += '<div class="campos"><div class="mini"><label for="lote-' + f + '-' + i + '">Lote</label><input id="lote-' + f + '-' + i + '" required data-campo="lote" data-f="' + f + '" data-i="' + i + '" value="' + esc(ln.lote || '') + '" autocapitalize="characters" maxlength="40"></div>';
-        h += '<div class="mini"><label for="val-' + f + '-' + i + '">Validade</label><input id="val-' + f + '-' + i + '" type="date" required data-campo="validade" data-f="' + f + '" data-i="' + i + '" value="' + esc(ln.validade || '') + '">' + (vencido ? '<div class="vencido">Vencido</div>' : '') + '</div></div>';
+        h += '<label class="fg-campo"><span>Lote *</span><input data-campo="lote" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.lote || '') + '" autocapitalize="characters" maxlength="40"></label>';
+        h += '<label class="fg-campo"><span>Validade *</span><input type="date" data-campo="validade" data-f="' + f + '" data-i="' + k + '" value="' + esc(ln.validade || '') + '">' + (vencido ? '<div class="vencido">Vencido</div>' : '') + '</label>';
       }
       h += '</div>';
-    });
-    h += '<div class="acoes-ficha"><button class="link-btn" data-acao="mais-lote" data-f="' + f + '">+ Outro pallet</button><button class="link-btn" data-acao="escolher-produto" data-f="' + f + '">Trocar produto</button><button class="link-btn" data-acao="limpar-ficha" data-f="' + f + '">Limpar</button></div>';
-  }
+    }
+    h += '</div>';
+  });
+  h += '<div style="margin-top:12px"><button class="btn" data-acao="mais-lote" data-f="' + f + '">+ Adicionar outro produto neste pallet</button> <button class="link-btn" data-acao="limpar-ficha" data-f="' + f + '">Limpar esta ficha</button></div>';
+  h += '<div class="fg-sec">Endereço do pallet</div><div class="fg-campos"><label class="fg-campo"><span>Endereço *</span><input data-campo="local" data-f="' + f + '" value="' + esc(r.local || '') + '" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="Ex.: B10-1"></label></div>';
+  return h;
+}
+
+function cartaoItem(it) {
+  var alterado = itemAlterado(it.ficha);
+  var f = esc(it.ficha);
+  var h = '<div class="card item' + (alterado ? ' alterado' : '') + '" id="item-' + f + '">';
+  h += '<div class="item-topo"><div class="item-info"><div class="num-ficha">' + fichaTxt(it.ficha) + '</div>';
+  if (it.produtos && it.produtos.length) h += '<div class="item-sub">' + resumoSalvo(it) + '</div>';
+  h += '</div></div>';
+  if (it.podeContar) h += corpoFichaHtml(it);
   h += '<div class="item-status">' + seloStatus(it.situacao);
   if (it.ultimoPor) h += '<span>· ' + esc(it.ultimoPor) + ', ' + esc(hora(it.ultimoEm)) + '</span>';
-  if (it.pallets) h += '<span>· ' + plural(it.pallets, 'pallet', 'pallets') + (it.locais && it.locais.length ? ' (' + esc(it.locais.join(', ')) + ')' : '') + '</span>';
   h += '</div>';
   if (it.aviso) h += '<div class="item-aviso">' + esc(it.aviso) + '</div>';
   if (E.errosItem[it.ficha]) h += '<div class="item-erro">' + esc(E.errosItem[it.ficha]) + '</div>';
@@ -981,12 +981,13 @@ function cartaoItem(it) {
 }
 
 /* Escolha do produto da ficha: lista com busca por código ou nome, e leitor de código de barras */
-function abrirEscolhaProduto(f, filtro) {
+function abrirEscolhaProduto(f, filtro, k) {
   var it = itemPorFicha(f); if (!it) return;
   E.fichaEscolhendo = String(f);
+  if (k !== undefined) E.linhaEscolhendo = Number(k) || 0;
   if (!E.produtos) {
     avisar('Carregando produtos…');
-    chamar('produtos').then(function (r) { E.produtos = r.produtos; abrirEscolhaProduto(f, filtro); }).catch(function (e) { avisar(e.message); });
+    chamar('produtos').then(function (r) { E.produtos = r.produtos; abrirEscolhaProduto(f, filtro, E.linhaEscolhendo); }).catch(function (e) { avisar(e.message); });
     return;
   }
   abrirModal('<h2 style="margin-bottom:10px">' + esc(fichaTxt(it.ficha)) + ': qual produto?</h2>' +
@@ -1012,9 +1013,11 @@ function abrirEscolhaProduto(f, filtro) {
 
 function pegarProduto(f, pid) {
   var it = itemPorFicha(f); if (!it) return;
-  var r = rascunhoDe(it); r.produto = pid;
+  var r = rascunhoDe(it), k = E.linhaEscolhendo || 0;
+  if (!r.linhas[k]) k = 0;
+  r.linhas[k].produto = pid;
   gravarRascunho(); fecharModal(); redesenharItem(f); atualizarRodape();
-  var inp = document.querySelector('input[data-campo="qtd"][data-f="' + f + '"][data-i="0"]');
+  var inp = document.querySelector('input[data-campo="qtd"][data-f="' + f + '"][data-i="' + k + '"]');
   if (inp) setTimeout(function () { inp.focus(); }, 120);
 }
 
@@ -1061,7 +1064,7 @@ function atualizarRodape() {
   var enc = E.contagem && E.contagem.inventario.status === 'encerrado';
   b.disabled = !n || E.salvando || enc;
   b.textContent = E.salvando ? 'Salvando…' : (n ? 'Salvar ' + plural(n, 'ficha', 'fichas') + ' na planilha' : 'Salvar contagem na planilha');
-  d.textContent = n ? 'Os números ficam guardados neste aparelho até você salvar.' : 'Escolha o produto, depois informe o endereço e a quantidade de cada pallet.';
+  d.textContent = n ? 'Os números ficam guardados neste aparelho até você salvar.' : 'Cada ficha é um pallet: escolha o produto, informe a quantidade e o endereço.';
 }
 
 function montarEnvio(soFicha) {
@@ -1070,21 +1073,23 @@ function montarEnvio(soFicha) {
     if (soFicha && Number(f) !== Number(soFicha)) return;
     if (!itemAlterado(f)) return;
     var it = itemPorFicha(f); if (!it || !it.podeContar) return;
-    var r = E.rascunho[f], px = r.produto ? produtoPorId(r.produto) : null;
-    var problema = '';
-    if (!px) problema = 'Escolha o produto da ficha.';
-    else (r.linhas || []).forEach(function (l, i) {
+    var r = E.rascunho[f], problema = '';
+    var ls = (r.linhas || []).filter(function (l) { return l.produto || (l.qtd !== null && l.qtd !== '' && l.qtd !== undefined); });
+    if (!ls.length) ls = r.linhas || [];
+    ls.forEach(function (l, k) {
       if (problema) return;
-      var n = 'pallet ' + (i + 1);
-      if (l.qtd === null || l.qtd === '' || l.qtd === undefined) { problema = 'Informe a quantidade do ' + n + '.'; return; }
+      var px = l.produto ? produtoPorId(l.produto) : null;
+      var n = ls.length > 1 ? 'produto ' + (k + 1) : 'produto';
+      if (!px) { problema = 'Escolha o ' + n + '.'; return; }
+      if (l.qtd === null || l.qtd === '' || l.qtd === undefined) { problema = 'Informe a quantidade de ' + px.descricao + '.'; return; }
       var q = Number(l.qtd);
-      if (!isFinite(q) || q < 0 || Math.floor(q) !== q) { problema = 'Quantidade inválida no ' + n + '.'; return; }
-      if (!String(l.local || '').trim()) { problema = 'Informe o endereço do ' + n + '.'; return; }
-      if (px.controlaValidade && (!String(l.lote || '').trim() || !l.validade)) problema = 'Informe lote e validade do ' + n + '.';
+      if (!isFinite(q) || q < 0 || Math.floor(q) !== q) { problema = 'Quantidade inválida em ' + px.descricao + '.'; return; }
+      if (px.controlaValidade && (!String(l.lote || '').trim() || !l.validade)) problema = 'Informe lote e validade de ' + px.descricao + '.';
     });
+    if (!problema && !String(r.local || '').trim()) problema = 'Informe o endereço do pallet.';
     if (problema) { erros[f] = problema; return; }
-    itens.push({ ficha: Number(f), produto: px.id, linhas: r.linhas.map(function (l) {
-      return { qtd: Number(l.qtd), local: String(l.local || '').trim().toUpperCase(), lote: String(l.lote || '').trim(), validade: l.validade || '' };
+    itens.push({ ficha: Number(f), local: String(r.local || '').trim().toUpperCase(), linhas: ls.map(function (l) {
+      return { produto: l.produto, qtd: Number(l.qtd), lote: String(l.lote || '').trim(), validade: l.validade || '' };
     }) });
   });
   return { itens: itens, erros: erros };
@@ -1153,9 +1158,9 @@ function codigoLido(texto) {
   var f = E.fichaEscolhendo;
   if (!f || !E.produtos) { avisar('Código ' + cod + ' lido. Abra uma ficha e toque em Escolher o produto.'); return; }
   var achados = E.produtos.filter(function (p) { return p.codigo && p.codigo === cod; });
-  if (!achados.length) { avisar('O código ' + cod + ' não está na lista de produtos.'); abrirEscolhaProduto(f, ''); return; }
+  if (!achados.length) { avisar('O código ' + cod + ' não está na lista de produtos.'); abrirEscolhaProduto(f, '', E.linhaEscolhendo); return; }
   if (achados.length === 1) { pegarProduto(f, achados[0].id); return; }
-  abrirEscolhaProduto(f, cod);
+  abrirEscolhaProduto(f, cod, E.linhaEscolhendo);
 }
 
 /* ================================================================
@@ -1503,10 +1508,10 @@ function painelAuditor(s) {
   var top = r.prod.filter(function (l) { return l.valor; }).sort(function (a, b) { return Math.abs(b.valor) - Math.abs(a.valor); }).slice(0, 6);
   var maxT = top.length ? Math.abs(top[0].valor) : 0;
   h += card('Maiores divergências', 'Produtos com maior valor ajustado', top.length ? '<div class="g-top">' + top.map(function (l, i) {
-    return '<button class="g-top-l"' + (enc ? '' : ' data-acao="decidir" data-f="' + l.ficha + '"') + dica(fichaTxt(l.ficha) + ' · ' + (l.ajuste < 0 ? 'falta ' : 'sobra ') + Math.abs(l.ajuste) + ' ' + abrev(l.unidade) + (l.causa ? ' · ' + l.causa : ' · sem causa')) + '><span class="g-top-i">' + (i + 1) + '</span><span class="g-top-p"><b>' + esc(l.descricao) + '</b><span class="g-top-t"><span class="cresce" style="width:' + (Math.abs(l.valor) / maxT * 100).toFixed(1) + '%;background:' + (l.valor < 0 ? '#E07A2E' : '#2B4A85') + '"></span></span></span><span class="g-top-v">' + moedaTile(l.valor) + '<small>' + (l.ajuste < 0 ? '' : '+') + l.ajuste + ' ' + esc(abrev(l.unidade)) + '</small></span></button>';
+    return '<button class="g-top-l"' + (enc ? '' : ' data-acao="decidir" data-f="' + l.ficha + '" data-p="' + esc(l.id || '') + '"') + dica(fichaTxt(l.ficha) + ' · ' + (l.ajuste < 0 ? 'falta ' : 'sobra ') + Math.abs(l.ajuste) + ' ' + abrev(l.unidade) + (l.causa ? ' · ' + l.causa : ' · sem causa')) + '><span class="g-top-i">' + (i + 1) + '</span><span class="g-top-p"><b>' + esc(l.descricao) + '</b><span class="g-top-t"><span class="cresce" style="width:' + (Math.abs(l.valor) / maxT * 100).toFixed(1) + '%;background:' + (l.valor < 0 ? '#E07A2E' : '#2B4A85') + '"></span></span></span><span class="g-top-v">' + moedaTile(l.valor) + '<small>' + (l.ajuste < 0 ? '' : '+') + l.ajuste + ' ' + esc(abrev(l.unidade)) + '</small></span></button>';
   }).join('') + '</div>' : '<div class="pn-vazio">Nenhuma divergência com valor ainda.</div>', 'c6');
   var pendCorpo = pend.length ? '<div class="g-pend">' + pend.slice(0, 6).map(function (l) {
-    return '<button class="g-pend-l" data-acao="decidir" data-f="' + l.ficha + '"><span class="g-pend-tag ' + (l.status === 'Decisão do auditor' ? 'vm' : 'lj') + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : 'Causa') + '</span><span><b>' + fichaTxt(l.ficha) + ' · ' + esc(l.descricao) + '</b><small>' + (l.status === 'Decisão do auditor' ? 'Nenhuma contagem bateu' : 'Ajuste de ' + sinal(l.ajuste) + ' ' + esc(abrev(l.unidade)) + ' sem causa') + '</small></span><span class="g-seta">›</span></button>';
+    return '<button class="g-pend-l" data-acao="decidir" data-f="' + l.ficha + '" data-p="' + esc(l.id || '') + '"><span class="g-pend-tag ' + (l.status === 'Decisão do auditor' ? 'vm' : 'lj') + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : 'Causa') + '</span><span><b>' + fichaTxt(l.ficha) + ' · ' + esc(l.descricao) + '</b><small>' + (l.status === 'Decisão do auditor' ? 'Nenhuma contagem bateu' : 'Ajuste de ' + sinal(l.ajuste) + ' ' + esc(abrev(l.unidade)) + ' sem causa') + '</small></span><span class="g-seta">›</span></button>';
   }).join('') + (pend.length > 6 ? '<button class="g-mais" data-filtro-painel="decidir">Ver todas as ' + pend.length + ' na tabela</button>' : '') + '</div>'
     : '<div class="g-ok">' + ICONE_OK + (enc ? ' Inventário encerrado.' : ' Nada pendente para o auditor.') + '</div>';
   h += card('O que falta resolver', 'Clique para decidir ou escolher a causa', pendCorpo, 'c6', pend.length ? '<span class="g-cont">' + pend.length + '</span>' : '');
@@ -1545,7 +1550,7 @@ function linhasTabela(s) {
   return linhas.map(function (l) {
     var urgente = l.status === 'Decisão do auditor' || l.faltaMotivo;
     var acao = '';
-    if (!enc && (l.c1 != null || l.c2 != null || l.c3 != null)) acao = '<button class="g-btn mini' + (urgente ? ' forte' : '') + '" data-acao="decidir" data-f="' + l.ficha + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : l.faltaMotivo ? 'Causa' : 'Abrir') + '</button>';
+    if (!enc && (l.c1 != null || l.c2 != null || l.c3 != null)) acao = '<button class="g-btn mini' + (urgente ? ' forte' : '') + '" data-acao="decidir" data-f="' + l.ficha + '" data-p="' + esc(l.id || '') + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : l.faltaMotivo ? 'Causa' : 'Abrir') + '</button>';
     var g = grupoDe(l);
     return '<tr class="' + (urgente ? 'urg' : '') + '"><td class="n">' + String(l.ficha).padStart(3, '0') + '</td><td><b>' + (l.descricao ? esc(l.descricao) : '<span class="g-traco">—</span>') + '</b></td><td>' + esc(l.locais && l.locais.length ? l.locais.join(' / ') : (l.local || '')) + '</td>' +
       '<td class="n">' + n(l.c1) + '</td><td class="n">' + n(l.c2) + '</td><td class="n">' + n(l.c3) + '</td><td class="n"><b>' + n(l.aceita) + '</b>' + (l.nGrupo > 1 ? (l.subordinada ? '<div class="g-traco" style="font-size:11px">parte do produto (ficha ' + String(l.lider).padStart(3, '0') + ')</div>' : '<div class="g-traco" style="font-size:11px">' + (l.aguardaGrupo ? 'soma de ' + l.nGrupo + ' fichas: aguardando todas' : 'soma de ' + l.nGrupo + ' fichas = ' + l.totalProduto) + '</div>') : '') + '</td>' +
@@ -1615,10 +1620,10 @@ function painelEquipe(s) {
 })();
 
 /* ---------------- Ações do auditor ---------------- */
-function linhaPainel(f) { f = Number(f); return E.painel.linhas.filter(function (l) { return l.ficha === f; })[0]; }
+function linhaPainel(f, p) { f = Number(f); return E.painel.linhas.filter(function (l) { return l.ficha === f && (l.id || '') === (p || ''); })[0]; }
 
-function decidirFicha(f) {
-  var l = linhaPainel(f); if (!l) return;
+function decidirFicha(f, p) {
+  var l = linhaPainel(f, p); if (!l) return;
   var obrigaQtd = l.status === 'Decisão do auditor';
   var pr = l.produtosRodadas || [];
   var cont = function (n, v, quem) { return '<div><span>' + n + 'ª contagem</span><b>' + (v == null ? '—' : v) + '</b><span>' + esc(quem || '') + '</span><span>' + esc(pr[n - 1] || '') + '</span></div>'; };
@@ -1649,7 +1654,7 @@ function decidirFicha(f) {
     ev.preventDefault();
     var v = el('dc-qtd').value.trim();
     var mudou = v !== '' && (l.aceita == null || Number(v) !== l.aceita);
-    var dados = { inventario: cfg.inventario, ficha: l.ficha, contador: cfg.nome, causa: el('dc-causa').value, observacao: el('dc-obs').value };
+    var dados = { inventario: cfg.inventario, ficha: l.ficha, produto: l.id, contador: cfg.nome, causa: el('dc-causa').value, observacao: el('dc-obs').value };
     if (obrigaQtd || mudou) dados.qtdAceita = v;
     el('dc-salvar').disabled = true; el('dc-salvar').textContent = 'Salvando…';
     chamar('decidirFicha', dados).then(function () {
@@ -1826,11 +1831,11 @@ document.addEventListener('click', function (e) {
     case 'mais-lote': {
       var r = rascunhoDe(itemPorFicha(f));
       r.linhas.push(novaLinha()); gravarRascunho(); redesenharItem(f);
-      var novo = document.querySelector('input[data-campo="local"][data-f="' + f + '"][data-i="' + (r.linhas.length - 1) + '"]'); if (novo) novo.focus();
+      var novo = document.getElementById('fg-escolher-' + (r.linhas.length - 1)); if (novo) novo.focus();
       break;
     }
     case 'tirar-lote': { var r2 = E.rascunho[f]; if (r2) { r2.linhas.splice(i, 1); if (!r2.linhas.length) r2.linhas.push(novaLinha()); } redesenharItem(f); marcarAlterado(f); break; }
-    case 'escolher-produto': abrirEscolhaProduto(f); break;
+    case 'escolher-produto': abrirEscolhaProduto(f, undefined, i); break;
     case 'pegar-produto': pegarProduto(f, t.dataset.pid); break;
     case 'camera-produto': fecharModal(); abrirCamera(); break;
     case 'limpar-ficha': delete E.rascunho[f]; gravarRascunho(); redesenharItem(f); atualizarRodape(); break;
@@ -1848,7 +1853,7 @@ document.addEventListener('click', function (e) {
     case 'limpar-slicer': E.slicer = {}; E.animarPainel = true; desenharPainel(); break;
     case 'novo-produto': formProduto(); break;
     case 'editar-produto': formProduto(E.produtos.filter(function (p) { return p.id === t.dataset.pid; })[0]); break;
-    case 'decidir': decidirFicha(f); break;
+    case 'decidir': decidirFicha(f, t.dataset.p || ''); break;
     case 'gerar-fichas': gerarFichas(); break;
     case 'baixar-fichas': baixarFichas(); break;
     case 'exportar': exportarConciliacao(); break;
@@ -1871,12 +1876,13 @@ document.addEventListener('input', function (e) {
   if (!campo) return;
   var f = t.dataset.f, i = Number(t.dataset.i || 0), it = itemPorFicha(f);
   if (!it) return;
-  var r = rascunhoDe(it), ln = r.linhas[i]; if (!ln) return;
-  if (campo === 'qtd') {
+  var r = rascunhoDe(it), ln = r.linhas[i];
+  if (campo === 'local') r.local = t.value.toUpperCase();
+  else if (!ln) return;
+  else if (campo === 'qtd') {
     var v = t.value.trim();
     ln.qtd = v === '' ? null : Math.max(0, Math.floor(Number(v)));
-  } else if (campo === 'local') ln.local = t.value.toUpperCase();
-  else if (campo === 'lote') ln.lote = t.value.toUpperCase();
+  } else if (campo === 'lote') ln.lote = t.value.toUpperCase();
   else if (campo === 'validade') {
     ln.validade = t.value;
     var box = t.parentNode, aviso = box.querySelector('.vencido');
