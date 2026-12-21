@@ -1,5 +1,5 @@
 // Guarda só a "casca" do app para abrir rápido. Os dados sempre vêm do servidor.
-var CACHE = 'inventario-v14';
+var CACHE = 'inventario-v15';
 var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   // Página: tenta a rede primeiro (para pegar versões novas) e usa a cópia se estiver sem internet.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(function (r) {
+    e.respondWith(fetch(req.url, { cache: 'no-store' }).then(function (r) {
       var copia = r.clone(); caches.open(CACHE).then(function (c) { c.put('./index.html', copia); });
       return r;
     }).catch(function () { return caches.match('./index.html'); }));

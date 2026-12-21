@@ -361,7 +361,33 @@ main:has(.ger){max-width:1440px}
   .rodape-salvar .dica{margin:0;text-align:left}
 }
 
-/* Computador: uma ficha grande por vez */
+/* Computador: a ficha inteira em uma tela, sem rolar */
+.pc{max-width:1100px;margin:0 auto;padding:20px 24px}
+.pc-topo{display:flex;align-items:center;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--borda);margin-bottom:16px}
+.pc-topo .btn{height:44px;min-width:44px;padding:0 14px;flex:none;width:auto}
+.pc-num{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:800;color:var(--verde)}
+.pc-num input{width:92px;height:44px;border:2px solid var(--borda2);border-radius:10px;text-align:center;font-size:24px;font-weight:800;color:var(--verde);background:#fff}
+.pc-prog{margin-left:auto;font-size:14px;color:var(--suave)}
+.pc-linha{display:flex;gap:12px;align-items:flex-end;margin-bottom:12px}
+.pc-campo{position:relative;min-width:0}
+.pc-campo label{display:block;font-size:14px;font-weight:700;margin-bottom:5px}
+.pc-campo input{width:100%;height:52px;border:2px solid var(--borda2);border-radius:10px;padding:0 12px;font-size:18px;font-weight:600;background:#fff}
+.pc-campo input:focus,.pc-num input:focus{outline:0;border-color:var(--verde);box-shadow:0 0 0 3px var(--verde-claro)}
+.pc-prod{flex:1}.pc-qtd{flex:0 0 150px}.pc-end{flex:0 0 210px}
+.pc-tirar{height:52px;display:flex;align-items:center}
+.pc-lista{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:4px;max-height:250px;overflow:auto;background:#fff;border:1px solid var(--borda2);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.18);padding:4px}
+.pc-op{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:7px;background:none;text-align:left;font-size:16px;cursor:pointer;color:inherit}
+.pc-op span{color:var(--suave);font-size:14px;white-space:nowrap}
+.pc-op.sel,.pc-op:hover{background:var(--verde-claro)}
+.pc-nada{padding:12px;color:var(--suave)}
+.pc-msg{margin:0 0 14px}
+.pc-acoes{display:flex;gap:12px;align-items:center;margin-top:18px}
+.pc-acoes .btn{height:50px;width:auto;padding:0 20px}
+.pc-acoes #fg-salvar-prox{margin-left:auto;font-size:17px;padding:0 28px}
+.pc-grade{max-height:55vh;overflow:auto;padding:4px}
+@media (min-width:900px){main:has(.pc){padding-top:18px;padding-bottom:24px}}
+
+/* Ficha no celular */
 .fg{max-width:980px;margin:0 auto}
 .fg-grade{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .fg-chip{min-width:44px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--borda2);background:#fff;font-weight:700;font-size:14px;color:var(--suave)}
@@ -542,7 +568,7 @@ var E = {
   tela: 'contagem',
   usuarios: [], inventarios: [], causas: [],
   contagem: null, rascunho: {}, errosItem: {}, filtroContagem: 'pendentes', buscaContagem: '',
-  produtos: null, filtroProd: 'Todos', buscaProd: '',
+  produtos: null, buscaProd: '',
   painel: null, filtroPainel: 'todas', buscaPainel: '', slicer: {},
   salvando: false, timerPainel: null
 };
@@ -610,12 +636,6 @@ var COR_STATUS = {
   'Aguardando 3ª contagem': 's-ambar', 'Decisão do auditor': 's-vermelho', 'Aceita': 's-verde', 'Decidida pelo auditor': 's-roxo'
 };
 function seloStatus(s) { return '<span class="selo ' + (COR_STATUS[s] || 's-cinza') + '">' + esc(s) + '</span>'; }
-function seloCategoria(cat) {
-  if (!cat) return '';
-  var cores = ['s-verde', 's-azul', 's-ambar', 's-roxo'], h = 0, t = norm(cat);
-  for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
-  return '<span class="selo ' + cores[h % cores.length] + '">' + esc(cat) + '</span>';
-}
 function subProduto(p) {
   var partes = [];
   if (p.codigo) partes.push('Cód. ' + p.codigo);
@@ -837,8 +857,8 @@ function desenharContagem() {
   if (inv.status === 'encerrado') h += '<div class="aviso-box">Este inventário foi encerrado. Não é possível salvar novas contagens.</div>';
   if (!c.totalFichas) h += '<div class="info-box">O auditor ainda não gerou as fichas deste inventário.</div>';
   else if (eq === 3 && !total) h += '<div class="info-box">Nenhuma ficha precisa de 3ª contagem por enquanto. Elas aparecem aqui quando a 1ª e a 2ª contagem não batem.</div>';
-  h += '<div class="card resumo-contagem"><div class="progresso-txt"><span>' + NOME_EQUIPE[eq] + ' · ' + eq + 'ª contagem: ' + feitos + ' de ' + plural(total, 'ficha', 'fichas') + '</span><span>Contagem às cegas</span></div>';
-  h += '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctFeito + '" aria-label="Fichas contadas pela equipe"><div style="width:' + pctFeito + '%"></div></div></div>';
+  if (!modoForm()) h += '<div class="card resumo-contagem"><div class="progresso-txt"><span>' + NOME_EQUIPE[eq] + ' · ' + eq + 'ª contagem: ' + feitos + ' de ' + plural(total, 'ficha', 'fichas') + '</span><span>Contagem às cegas</span></div>';
+  if (!modoForm()) h += '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctFeito + '" aria-label="Fichas contadas pela equipe"><div style="width:' + pctFeito + '%"></div></div></div>';
   if (modoForm()) {
     h += '<div id="area-form">' + fichaGrandeHtml() + '</div>';
     el('tela').innerHTML = h;
@@ -879,36 +899,94 @@ function proximaFicha(f) {
   return itens[k + 1] ? itens[k + 1].ficha : Number(f);
 }
 function fichaGrandeHtml() {
-  var it = fichaAtualItem(), n = it.ficha, f = esc(n);
-  var h = '<div class="fg"><div class="fg-grade">';
-  E.contagem.itens.forEach(function (x) {
-    var cls = 'fg-chip' + (itemAlterado(x.ficha) ? ' rasc' : (x.situacao === 'Contada' ? ' contada' : '')) + (x.ficha === n ? ' atual' : '');
-    h += '<button class="' + cls + '" data-acao="fg-ir-chip" data-f="' + x.ficha + '" aria-label="' + esc(fichaTxt(x.ficha)) + '">' + x.ficha + '</button>';
-  });
-  h += '</div><div class="fg-legenda"><span><i style="background:#fff"></i>Falta contar</span><span><i style="background:var(--ok-claro)"></i>Já salva</span><span><i style="background:#FFF3E3"></i>Digitada, não salva</span></div>';
-  h += '<div class="card fg-card" id="ficha-grande">';
-  h += '<div class="fg-topo"><button class="btn" data-acao="fg-ant">‹ Anterior</button><div class="fg-num">' + esc(fichaTxt(n)) + '</div>' +
-       '<label class="fg-ir">Ir para a ficha<input id="fg-ir" type="number" min="1" inputmode="numeric" aria-label="Número da ficha"></label>' +
-       '<button class="btn" data-acao="fg-prox">Próxima ›</button></div>';
-  h += '<div class="item-status" style="margin:0 0 4px">' + seloStatus(it.situacao) + (it.ultimoPor ? '<span> · ' + esc(it.ultimoPor) + ', ' + esc(hora(it.ultimoEm)) + '</span>' : '') + '</div>';
-  if (it.aviso) h += '<div class="info-box fg-aviso">' + esc(it.aviso) + '</div>';
-  if (!it.podeContar) { h += '</div></div>'; return h; }
-  if (it.situacao === 'Contada') h += '<div class="fg-salvo">Já salva: ' + resumoSalvo(it) + '. Para contar de novo, preencha abaixo e salve (substitui).</div>';
-  h += corpoFichaHtml(it);
-  if (E.errosItem[n]) h += '<div class="aviso-box fg-aviso">' + esc(E.errosItem[n]) + '</div>';
+  var it = fichaAtualItem(), n = it.ficha, itens = E.contagem.itens;
+  var feitas = itens.filter(function (x) { return x.situacao === 'Contada'; }).length;
+  var h = '<div class="card pc" id="ficha-grande"><div class="pc-topo"><button class="btn" data-acao="fg-ant" aria-label="Ficha anterior">‹</button>' +
+    '<label class="pc-num">Ficha<input id="fg-ir" type="number" min="1" inputmode="numeric" value="' + n + '" aria-label="Número da ficha"></label>' +
+    '<button class="btn" data-acao="fg-prox" aria-label="Próxima ficha">›</button>' + seloStatus(it.situacao) +
+    '<span class="pc-prog"><b>' + feitas + '</b> de ' + plural(itens.length, 'ficha contada', 'fichas contadas') + '</span>' +
+    '<button class="btn" data-acao="fg-todas">Ver todas</button></div>';
+  if (it.aviso) h += '<div class="info-box pc-msg">' + esc(it.aviso) + '</div>';
+  if (!it.podeContar) return h + '</div>';
+  if (it.situacao === 'Contada') h += '<div class="fg-salvo pc-msg">Já salva: ' + resumoSalvo(it) + '. Para corrigir, preencha de novo e salve.</div>';
+  h += linhasPcHtml(it);
+  if (E.errosItem[n]) h += '<div class="aviso-box pc-msg" role="alert">' + esc(E.errosItem[n]) + '</div>';
   var prox = proximaFicha(n);
-  h += '<div class="fg-acoes"><button class="btn btn-escuro" id="fg-salvar-prox" data-acao="fg-salvar-prox"' + (E.salvando ? ' disabled' : '') + '>' + (prox !== n ? 'Salvar e ir para a ' + esc(fichaTxt(prox).toLowerCase()) : 'Salvar') + '</button>' +
-       '<button class="btn" data-acao="fg-salvar"' + (E.salvando ? ' disabled' : '') + '>Só salvar</button></div>';
-  h += '</div></div>';
+  h += '<div class="pc-acoes"><button class="btn" data-acao="mais-lote" data-f="' + n + '">+ Outro produto neste pallet</button>' +
+    '<button class="link-btn" data-acao="limpar-ficha" data-f="' + n + '">Limpar</button>' +
+    '<button class="btn btn-escuro" id="fg-salvar-prox" data-acao="fg-salvar-prox"' + (E.salvando ? ' disabled' : '') + '>' + (prox !== n ? 'Salvar e ir para a ' + esc(fichaTxt(prox).toLowerCase()) : 'Salvar') + '</button></div>';
+  return h + '</div>';
+}
+/* Uma linha por produto: produto e quantidade; o endereço fica na primeira linha porque é um só por pallet */
+function linhasPcHtml(it) {
+  var f = it.ficha, r = rascunhoDe(it), h = '';
+  r.linhas.forEach(function (ln, k) {
+    var px = ln.produto ? produtoPorId(ln.produto) : null, a = ' data-f="' + f + '" data-i="' + k + '"';
+    h += '<div class="pc-linha"><div class="pc-campo pc-prod"><label for="pc-p' + k + '">Produto' + (r.linhas.length > 1 ? ' ' + (k + 1) : '') + '</label>' +
+      '<input id="pc-p' + k + '" data-campo="prod"' + a + ' autocomplete="off" placeholder="Digite o código ou o nome" value="' + esc(px ? nomePc(px) : '') + '" role="combobox" aria-expanded="false" aria-controls="pc-l' + k + '"><div class="pc-lista oculto" id="pc-l' + k + '" role="listbox"></div></div>';
+    h += '<div class="pc-campo pc-qtd"><label for="pc-q' + k + '">Quantidade</label><input id="pc-q' + k + '" type="number" inputmode="numeric" min="0" step="1" data-campo="qtd"' + a + ' value="' + (ln.qtd === null || ln.qtd === undefined ? '' : ln.qtd) + '"></div>';
+    if (px && px.controlaValidade) {
+      h += '<div class="pc-campo pc-qtd"><label for="pc-t' + k + '">Lote</label><input id="pc-t' + k + '" data-campo="lote"' + a + ' maxlength="40" value="' + esc(ln.lote || '') + '"></div>' +
+        '<div class="pc-campo pc-qtd"><label for="pc-v' + k + '">Validade</label><input id="pc-v' + k + '" type="date" data-campo="validade"' + a + ' value="' + esc(ln.validade || '') + '"></div>';
+    }
+    if (k === 0) h += '<div class="pc-campo pc-end"><label for="pc-e">Endereço do pallet</label><input id="pc-e" data-campo="local" data-f="' + f + '" autocomplete="off" maxlength="30" placeholder="Ex.: B10-1" value="' + esc(r.local || '') + '"></div>';
+    else h += '<div class="pc-end pc-tirar"><button class="link-btn" data-acao="tirar-lote"' + a + '>Remover</button></div>';
+    h += '</div>';
+  });
   return h;
+}
+function nomePc(p) { return p.descricao + (p.codigo ? ' (' + p.codigo + ')' : ''); }
+function acharProdutos(txt) {
+  var termos = norm(txt).split(/\s+/).filter(Boolean);
+  return (E.produtos || []).filter(function (p) {
+    var alvo = norm(nomePc(p));
+    return termos.every(function (t) { return alvo.indexOf(t) >= 0; });
+  });
+}
+function fecharListaPc() { document.querySelectorAll('.pc-lista').forEach(function (l) { l.classList.add('oculto'); l.innerHTML = ''; }); }
+function abrirListaPc(inp, tudo) {
+  var l = el('pc-l' + inp.dataset.i); if (!l) return;
+  var ach = acharProdutos(tudo ? '' : inp.value);
+  l.innerHTML = !E.produtos ? '<div class="pc-nada">Carregando produtos…</div>' : (ach.length ? ach.map(function (p, n) {
+    return '<button type="button" tabindex="-1" role="option" class="pc-op' + (n ? '' : ' sel') + '" data-acao="pc-pegar" data-f="' + inp.dataset.f + '" data-i="' + inp.dataset.i + '" data-pid="' + esc(p.id) + '"><b>' + esc(p.descricao) + '</b><span>' + esc(p.codigo ? 'Cód. ' + p.codigo : 'Sem código') + '</span></button>';
+  }).join('') : '<div class="pc-nada">Nenhum produto encontrado.</div>');
+  l.classList.remove('oculto'); l.scrollTop = 0; inp.setAttribute('aria-expanded', 'true');
+}
+function pegarPc(f, i, pid) {
+  var r = rascunhoDe(itemPorFicha(f)); if (!r.linhas[i]) return;
+  r.linhas[i].produto = pid; delete E.errosItem[f];
+  gravarRascunho(); desenharFicha();
+  var q = el('pc-q' + i); if (q) { q.focus(); q.select(); }
+}
+function teclaProdutoPc(e, t) {
+  var l = el('pc-l' + t.dataset.i), aberta = l && !l.classList.contains('oculto');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!aberta) { abrirListaPc(t, true); return; }
+    var ops = Array.prototype.slice.call(l.querySelectorAll('.pc-op')); if (!ops.length) return;
+    var k = 0; ops.forEach(function (o, n) { if (o.classList.contains('sel')) k = n; o.classList.remove('sel'); });
+    k = Math.max(0, Math.min(ops.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)));
+    ops[k].classList.add('sel'); ops[k].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Escape') fecharListaPc();
+  else if (e.key === 'Enter' || e.key === 'Tab') {
+    var s = aberta && t.value.trim() && l.querySelector('.pc-op.sel');
+    if (s && !e.shiftKey) { e.preventDefault(); pegarPc(t.dataset.f, Number(t.dataset.i), s.dataset.pid); }
+    else if (e.key === 'Enter') { e.preventDefault(); var ln = rascunhoDe(itemPorFicha(t.dataset.f)).linhas[t.dataset.i]; if (ln && ln.produto) el('pc-q' + t.dataset.i).focus(); else abrirListaPc(t, !t.value.trim()); }
+    else fecharListaPc();
+  }
+}
+function abrirTodasFichas() {
+  var h = '<h2 style="margin-bottom:10px">Todas as fichas</h2><div class="fg-legenda" style="margin:0 0 12px"><span><i style="background:#fff"></i>Falta contar</span><span><i style="background:var(--ok-claro)"></i>Já salva</span><span><i style="background:#FFF3E3"></i>Digitada, não salva</span></div><div class="fg-grade pc-grade">';
+  E.contagem.itens.forEach(function (x) {
+    h += '<button class="fg-chip' + (itemAlterado(x.ficha) ? ' rasc' : (x.situacao === 'Contada' ? ' contada' : '')) + (x.ficha === E.fichaAtual ? ' atual' : '') + '" data-acao="fg-ir-chip" data-f="' + x.ficha + '" aria-label="' + esc(fichaTxt(x.ficha)) + '">' + x.ficha + '</button>';
+  });
+  abrirModal(h + '</div><div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Fechar</button></div>');
 }
 function desenharFicha() { var a = el('area-form'); if (a) { a.innerHTML = fichaGrandeHtml(); focarFicha(); } }
 function focarFicha() {
-  var b = el('fg-escolher');
-  if (b) { b.focus(); return; }
   var campos = Array.prototype.slice.call(document.querySelectorAll('#ficha-grande input[data-campo]'));
   var vazio = campos.filter(function (c) { return !c.value; })[0];
-  if (vazio) vazio.focus();
+  if (vazio) vazio.focus({ preventScroll: true });
 }
 function irParaFicha(n) {
   n = Number(n);
@@ -1175,16 +1253,11 @@ function telaProdutos(buscar) {
 }
 
 function desenharProdutos() {
-  var cats = ['Todos'];
-  E.produtos.forEach(function (p) { if (p.categoria && cats.indexOf(p.categoria) < 0) cats.push(p.categoria); });
-  if (cats.indexOf(E.filtroProd) < 0) E.filtroProd = 'Todos';
   var h = '<div class="titulo-tela"><div><h1>Produtos</h1><div class="sub">' + plural(E.produtos.length, 'produto', 'produtos') + '</div></div>';
   if (cfg.admin) h += '<button class="btn btn-verde" data-acao="novo-produto">Novo produto</button>';
   h += '</div>';
   h += '<div class="busca"><label class="campo-busca">' + ICONE_BUSCA + '<input id="busca-prod" type="search" placeholder="Buscar nome ou código" aria-label="Buscar produto" value="' + esc(E.buscaProd) + '"></label></div>';
-  h += '<div class="filtros">';
-  cats.forEach(function (c) { h += '<button class="filtro" data-filtro-prod="' + esc(c) + '" aria-pressed="' + (E.filtroProd === c) + '">' + esc(c) + '</button>'; });
-  h += '</div><div class="lista grade" id="lista-prod"></div>';
+  h += '<div class="lista grade" id="lista-prod" style="margin-top:12px"></div>';
   if (!cfg.admin) h += '<p class="sub" style="margin-top:14px">Para cadastrar ou editar produtos, entre no modo auditor em Ajustes.</p>';
   el('tela').innerHTML = h;
   listarProdutos();
@@ -1194,7 +1267,6 @@ function desenharProdutos() {
 function listarProdutos() {
   var b = norm(E.buscaProd);
   var vis = E.produtos.filter(function (p) {
-    if (E.filtroProd !== 'Todos' && p.categoria !== E.filtroProd) return false;
     return !b || norm(p.descricao).indexOf(b) >= 0 || norm(p.codigo).indexOf(b) >= 0;
   });
   var tag = cfg.admin ? 'button' : 'div';
@@ -1205,17 +1277,15 @@ function listarProdutos() {
     return '<' + tag + ' class="card prod' + (p.ativo ? '' : ' inativo') + '"' + (cfg.admin ? ' data-acao="editar-produto" data-pid="' + esc(p.id) + '" aria-label="Editar ' + esc(p.descricao) + '"' : '') + '>' +
       '<div><div class="item-nome">' + esc(p.descricao) + '</div><div class="item-sub" style="margin-top:3px">' + esc(subProduto(p)) + '</div>' +
       extra.map(function (t) { return '<div class="item-sub" style="margin-top:3px">' + esc(t) + '</div>'; }).join('') + '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + seloCategoria(p.categoria) + (p.ativo ? '' : '<span class="selo s-cinza">Inativo</span>') + '</div></' + tag + '>';
+      '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + (p.ativo ? '' : '<span class="selo s-cinza">Inativo</span>') + '</div></' + tag + '>';
   }).join('') : '<div class="vazio">Nenhum produto encontrado.</div>';
 }
 
 function formProduto(p) {
   p = p || { unidade: 'unidade', ativo: true, controlaValidade: false };
-  var cats = []; E.produtos.forEach(function (x) { if (x.categoria && cats.indexOf(x.categoria) < 0) cats.push(x.categoria); });
   var h = '<h2 style="margin-bottom:14px">' + (p.id ? 'Editar produto' : 'Novo produto') + '</h2><form id="form-produto">';
   h += '<div class="grupo"><label class="rotulo" for="fp-desc">Descrição *</label><input class="entrada" id="fp-desc" maxlength="80" required value="' + esc(p.descricao || '') + '"></div>';
   h += '<div class="grupo"><label class="rotulo" for="fp-cod">Código de barras da caixa</label><input class="entrada" id="fp-cod" inputmode="numeric" maxlength="40" value="' + esc(p.codigo || '') + '"></div>';
-  h += '<div class="grupo"><label class="rotulo" for="fp-cat">Categoria</label><input class="entrada" id="fp-cat" list="fp-cats" maxlength="30" value="' + esc(p.categoria || '') + '"><datalist id="fp-cats">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>';
   h += '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="grupo"><label class="rotulo" for="fp-un">Unidade de contagem</label><input class="entrada" id="fp-un" maxlength="20" value="' + esc(p.unidade || 'caixa') + '"></div>';
   h += '<div class="grupo"><label class="rotulo" for="fp-upc">Unidades por caixa</label><input class="entrada" id="fp-upc" type="number" min="1" step="1" inputmode="numeric" value="' + esc(p.unPorCaixa == null ? '' : p.unPorCaixa) + '"></div></div>';
   h += '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="grupo"><label class="rotulo" for="fp-local">Local</label><input class="entrada" id="fp-local" maxlength="40" value="' + esc(p.local || '') + '"></div>';
@@ -1228,7 +1298,7 @@ function formProduto(p) {
   el('form-produto').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var dados = {
-      id: p.id || '', descricao: el('fp-desc').value, codigo: el('fp-cod').value, categoria: el('fp-cat').value,
+      id: p.id || '', descricao: el('fp-desc').value, codigo: el('fp-cod').value,
       unidade: el('fp-un').value, unPorCaixa: el('fp-upc').value, local: el('fp-local').value, custo: el('fp-custo').value,
       controlaValidade: el('fp-val').checked, ativo: el('fp-ativo').checked
     };
@@ -1313,7 +1383,6 @@ function moedaTile(v) {
 function slicerOk(l, ignorar) {
   var f = E.slicer || {};
   if (ignorar !== 'local' && f.local && (l.local || 'Sem local') !== f.local) return false;
-  if (ignorar !== 'categoria' && f.categoria && (l.categoria || 'Sem categoria') !== f.categoria) return false;
   if (ignorar !== 'grupo' && f.grupo && grupoDe(l) !== f.grupo) return false;
   if (ignorar !== 'resultado' && f.resultado && resultadoDe(l) !== f.resultado) return false;
   if (ignorar !== 'causa' && f.causa && causaDe(l) !== f.causa) return false;
@@ -1440,11 +1509,11 @@ function barraFiltros(s) {
     return '<label class="g-sel"><span>' + rot + '</span><select data-slicer="' + id + '"><option value="">Todos</option>' +
       opts.map(function (o) { return '<option' + (o === f[id] ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
   };
-  var nomes = { local: 'Local', categoria: 'Categoria', grupo: 'Situação', resultado: 'Resultado', causa: 'Causa' };
+  var nomes = { local: 'Local', grupo: 'Situação', resultado: 'Resultado', causa: 'Causa' };
   var chips = Object.keys(nomes).filter(function (k) { return f[k]; }).map(function (k) {
     return '<button class="g-chip" data-acao="fx" data-k="' + k + '" data-v="' + esc(f[k]) + '" aria-label="Tirar filtro ' + nomes[k] + '">' + nomes[k] + ': <b>' + esc(f[k]) + '</b> ×</button>';
   });
-  return '<div class="g-filtros">' + sel('local', 'Local', uniq('local', 'Sem local')) + sel('categoria', 'Categoria', uniq('categoria', 'Sem categoria')) +
+  return '<div class="g-filtros">' + sel('local', 'Local', uniq('local', 'Sem local')) +
     '<div class="g-chips">' + (chips.length ? chips.join('') + '<button class="g-limpar" data-acao="limpar-slicer">Limpar filtros</button>' : '<span class="g-dica">Clique nos gráficos para filtrar</span>') + '</div></div>';
 }
 
@@ -1780,6 +1849,7 @@ function fecharModal() {
 }
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && el('modal-raiz').innerHTML) fecharModal();
+  if (e.target && e.target.dataset && e.target.dataset.campo === 'prod') { teclaProdutoPc(e, e.target); return; }
   if (e.key !== 'Enter') return;
   var t = e.target;
   if (t && t.id === 'busca-pick') {
@@ -1792,8 +1862,9 @@ document.addEventListener('keydown', function (e) {
     e.preventDefault();
     var cs = Array.prototype.slice.call(document.querySelectorAll('#ficha-grande input[data-campo]'));
     var k2 = cs.indexOf(t);
-    if (k2 < cs.length - 1) cs[k2 + 1].focus();
-    else { var bs = el('fg-salvar-prox'); if (bs && !bs.disabled) bs.click(); }
+    var vz = cs.slice(k2 + 1).concat(cs.slice(0, k2 + 1)).filter(function (c) { return !c.value.trim(); })[0];
+    if (vz && vz !== t) vz.focus();
+    else if (!vz) { var bs = el('fg-salvar-prox'); if (bs && !bs.disabled) bs.click(); }
     return;
   }
   if (t && t.matches && t.matches('.item input[data-campo]')) {
@@ -1813,13 +1884,12 @@ document.addEventListener('keydown', function (e) {
    Eventos (um só ouvinte para toda a página)
    ================================================================ */
 document.addEventListener('click', function (e) {
-  var t = e.target.closest('[data-tela],[data-acao],[data-filtro-contagem],[data-filtro-prod],[data-filtro-painel],[data-pessoa],[data-equipe]');
+  var t = e.target.closest('[data-tela],[data-acao],[data-filtro-contagem],[data-filtro-painel],[data-pessoa],[data-equipe]');
   if (!t) return;
   if (t.dataset.tela) { irPara(t.dataset.tela); return; }
   if (t.dataset.pessoa) { var si_ = el('sel-inv'); if (si_) entrada.inventario = si_.value; entrada.pessoa = t.dataset.pessoa; var fx_ = equipeFixa(entrada.pessoa); if (fx_) entrada.equipe = fx_; telaEntrar(); return; }
   if (t.dataset.equipe) { entrada.equipe = Number(t.dataset.equipe); document.querySelectorAll('[data-equipe]').forEach(function (b) { b.setAttribute('aria-pressed', b === t); }); return; }
   if (t.dataset.filtroContagem) { E.filtroContagem = t.dataset.filtroContagem; desenharContagem(); return; }
-  if (t.dataset.filtroProd) { E.filtroProd = t.dataset.filtroProd; desenharProdutos(); return; }
   if (t.dataset.filtroPainel) { E.filtroPainel = t.dataset.filtroPainel; desenharPainel(); return; }
   var a = t.dataset.acao, f = t.dataset.f, i = Number(t.dataset.i || 0);
   switch (a) {
@@ -1830,7 +1900,7 @@ document.addEventListener('click', function (e) {
     case 'mais-lote': {
       var r = rascunhoDe(itemPorFicha(f));
       r.linhas.push(novaLinha()); gravarRascunho(); redesenharItem(f);
-      var novo = document.getElementById('fg-escolher-' + (r.linhas.length - 1)); if (novo) novo.focus();
+      var novo = el('pc-p' + (r.linhas.length - 1)) || el('fg-escolher-' + (r.linhas.length - 1)); if (novo) novo.focus();
       break;
     }
     case 'tirar-lote': { var r2 = E.rascunho[f]; if (r2) { r2.linhas.splice(i, 1); if (!r2.linhas.length) r2.linhas.push(novaLinha()); } redesenharItem(f); marcarAlterado(f); break; }
@@ -1841,7 +1911,9 @@ document.addEventListener('click', function (e) {
     case 'salvar': salvarContagem(); break;
     case 'fg-salvar': salvarFichaAtual(false); break;
     case 'fg-salvar-prox': salvarFichaAtual(true); break;
-    case 'fg-ir-chip': irParaFicha(f); break;
+    case 'fg-ir-chip': fecharModal(); irParaFicha(f); break;
+    case 'fg-todas': abrirTodasFichas(); break;
+    case 'pc-pegar': pegarPc(f, i, t.dataset.pid); break;
     case 'fg-ant': irParaFicha(E.fichaAtual - 1); break;
     case 'fg-prox': irParaFicha(E.fichaAtual + 1); break;
     case 'camera': abrirCamera(); break;
@@ -1870,6 +1942,15 @@ document.addEventListener('click', function (e) {
   }
 });
 
+document.addEventListener('mousedown', function (e) {
+  var c = e.target.closest && e.target.closest('.pc-prod');
+  if (!c) { fecharListaPc(); return; }
+  if (e.target.matches('input')) abrirListaPc(e.target, true);
+});
+document.addEventListener('focusin', function (e) {
+  var t = e.target;
+  if (t.id === 'fg-ir' || (t.dataset && t.dataset.campo === 'prod' && t.value)) t.select();
+});
 document.addEventListener('input', function (e) {
   var t = e.target, campo = t.dataset && t.dataset.campo;
   if (!campo) return;
@@ -1878,6 +1959,7 @@ document.addEventListener('input', function (e) {
   var r = rascunhoDe(it), ln = r.linhas[i];
   if (campo === 'local') r.local = t.value.toUpperCase();
   else if (!ln) return;
+  else if (campo === 'prod') { ln.produto = ''; abrirListaPc(t); }
   else if (campo === 'qtd') {
     var v = t.value.trim();
     ln.qtd = v === '' ? null : Math.max(0, Math.floor(Number(v)));
