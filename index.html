@@ -333,6 +333,33 @@ main:has(.ger){max-width:1440px}
 .pick b{font-size:15px}
 .pick span{font-size:13px;color:var(--suave)}
 .pick:hover,.pick:focus-visible{border-color:var(--verde);outline:0}
+
+/* Computador: contagem em linhas largas, digitando no teclado */
+@media (min-width:900px){
+  .lista.contagem{max-width:1180px}
+  .lista.contagem .item{display:grid;grid-template-columns:280px minmax(0,1fr);column-gap:24px;row-gap:4px;align-items:start;padding:12px 18px}
+  .lista.contagem .item-topo{grid-column:1;grid-row:1 / span 4;display:block}
+  .lista.contagem .item > :not(.item-topo){grid-column:2}
+  .lista.contagem .item-nome{font-size:16px}
+  .lista.contagem .item-sub{font-size:13px}
+  .lista.contagem .item > .btn-bloco{width:auto;justify-self:start;padding:0 28px;height:44px;margin-top:0!important}
+  .lista.contagem .lote2{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:8px 12px;margin-top:6px}
+  .lista.contagem .lote2 .cab{width:78px;flex-direction:column;align-items:flex-start;margin:0 0 12px}
+  .lista.contagem .rot-qtd{display:none}
+  .lista.contagem .lote2 .passo{width:auto;margin:0}
+  .lista.contagem .lote2 .passo button{display:none}
+  .lista.contagem .lote2 .passo input{flex:none;width:170px;height:44px;font-size:18px;text-align:left;padding:0 12px;border-width:1px}
+  .lista.contagem .lote2 .passo input::placeholder{font-size:14px}
+  .lista.contagem .lote2 .campos{display:flex;gap:10px;margin:0;flex:1 1 auto}
+  .lista.contagem .lote2 .campos .mini{flex:1 1 150px;min-width:130px}
+  .lista.contagem .lote2 .mini label{font-size:11px;margin-bottom:2px}
+  .lista.contagem .lote2 .mini input{height:44px;font-size:15px}
+  .lista.contagem .acoes-ficha{margin-top:6px}
+  .lista.contagem .item-status{margin-top:6px}
+  .rodape-salvar .dentro{max-width:1180px;display:flex;align-items:center;gap:20px}
+  .rodape-salvar .dentro .btn{flex:0 0 340px}
+  .rodape-salvar .dica{margin:0;text-align:left}
+}
 .lote2 .tirar{border:0;background:transparent;color:var(--suave);font-size:14px;font-weight:600;height:32px}
 .dica-lote{font-size:12px;color:var(--ambar);margin-top:8px;display:none}
 .item.alterado .dica-lote{display:block}
@@ -1619,7 +1646,27 @@ function fecharModal() {
   el('modal-raiz').innerHTML = '';
   if (focoAntes && focoAntes.focus) try { focoAntes.focus(); } catch (e) {}
 }
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el('modal-raiz').innerHTML) fecharModal(); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && el('modal-raiz').innerHTML) fecharModal();
+  if (e.key !== 'Enter') return;
+  var t = e.target;
+  if (t && t.id === 'busca-pick') {
+    var p1 = document.querySelector('#lista-pick .pick');
+    if (p1) { e.preventDefault(); p1.click(); }
+    return;
+  }
+  if (t && t.matches && t.matches('.item input[data-campo]')) {
+    e.preventDefault();
+    var campos = Array.prototype.slice.call(t.closest('.item').querySelectorAll('input[data-campo]'));
+    var k = campos.indexOf(t);
+    if (k >= 0 && k < campos.length - 1) campos[k + 1].focus();
+    else {
+      var prox = t.closest('.item').nextElementSibling;
+      var b = prox && prox.querySelector('[data-acao="escolher-produto"]');
+      if (b) b.focus(); else t.blur();
+    }
+  }
+});
 
 /* ================================================================
    Eventos (um só ouvinte para toda a página)

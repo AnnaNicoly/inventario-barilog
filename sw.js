@@ -1,5 +1,5 @@
 // Guarda só a "casca" do app para abrir rápido. Os dados sempre vêm do servidor.
-var CACHE = 'inventario-v10';
+var CACHE = 'inventario-v11';
 var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
