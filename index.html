@@ -620,7 +620,7 @@ function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + String(d
 function moeda(v) { return v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 function pct(v) { return v == null ? '—' : String(v).replace('.', ',') + '%'; }
 function sinal(n) { return n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0'; }
-function fichaTxt(n) { return 'Ficha ' + String(n).padStart(3, '0'); }
+function fichaTxt(n) { if (n > 1000) return 'Ficha ' + String(n - 1000).padStart(3, '0') + ' (Equipe 2)'; return 'Ficha ' + String(n).padStart(3, '0'); }
 var NOME_EQUIPE = { 1: 'Equipe 1', 2: 'Equipe 2', 3: 'Equipe 3' };
 var timerAviso;
 function avisar(msg) {
@@ -929,7 +929,7 @@ function linhasPcHtml(it) {
       h += '<div class="pc-campo pc-qtd"><label for="pc-t' + k + '">Lote</label><input id="pc-t' + k + '" data-campo="lote"' + a + ' maxlength="40" value="' + esc(ln.lote || '') + '"></div>' +
         '<div class="pc-campo pc-qtd"><label for="pc-v' + k + '">Validade</label><input id="pc-v' + k + '" type="date" data-campo="validade"' + a + ' value="' + esc(ln.validade || '') + '"></div>';
     }
-    if (k === 0) h += '<div class="pc-campo pc-end"><label for="pc-e">Endereço do pallet</label><input id="pc-e" data-campo="local" data-f="' + f + '" autocomplete="off" maxlength="30" placeholder="Ex.: B10-1" value="' + esc(r.local || '') + '"></div>';
+    if (k === 0) h += '<div class="pc-campo pc-end"><label for="pc-e">Endereço do pallet</label><input id="pc-e" data-campo="local" data-f="' + f + '" autocomplete="off" maxlength="30" placeholder="Ex.: B10-1" value="' + esc(it.enderecoFixo || r.local || '') + '"' + (it.enderecoFixo ? ' readonly' : '') + '></div>';
     else h += '<div class="pc-end pc-tirar"><button class="link-btn" data-acao="tirar-lote"' + a + '>Remover</button></div>';
     h += '</div>';
   });
@@ -1036,7 +1036,7 @@ function corpoFichaHtml(it) {
     h += '</div>';
   });
   h += '<div style="margin-top:12px"><button class="btn" data-acao="mais-lote" data-f="' + f + '">+ Adicionar outro produto neste pallet</button> <button class="link-btn" data-acao="limpar-ficha" data-f="' + f + '">Limpar esta ficha</button></div>';
-  h += '<div class="fg-sec">Endereço do pallet</div><div class="fg-campos"><label class="fg-campo"><span>Endereço *</span><input data-campo="local" data-f="' + f + '" value="' + esc(r.local || '') + '" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="Ex.: B10-1"></label></div>';
+  h += '<div class="fg-sec">Endereço do pallet</div><div class="fg-campos"><label class="fg-campo"><span>Endereço *</span><input data-campo="local" data-f="' + f + '" value="' + esc(it.enderecoFixo || r.local || '') + '"' + (it.enderecoFixo ? ' readonly' : '') + ' autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="Ex.: B10-1"></label></div>';
   return h;
 }
 
@@ -1163,9 +1163,10 @@ function montarEnvio(soFicha) {
       if (!isFinite(q) || q < 0 || Math.floor(q) !== q) { problema = 'Quantidade inválida em ' + px.descricao + '.'; return; }
       if (px.controlaValidade && (!String(l.lote || '').trim() || !l.validade)) problema = 'Informe lote e validade de ' + px.descricao + '.';
     });
-    if (!problema && !String(r.local || '').trim()) problema = 'Informe o endereço do pallet.';
+    var loc = String(it.enderecoFixo || r.local || '').trim();
+    if (!problema && !loc) problema = 'Informe o endereço do pallet.';
     if (problema) { erros[f] = problema; return; }
-    itens.push({ ficha: Number(f), local: String(r.local || '').trim().toUpperCase(), linhas: ls.map(function (l) {
+    itens.push({ ficha: Number(f), local: loc.toUpperCase(), linhas: ls.map(function (l) {
       return { produto: l.produto, qtd: Number(l.qtd), lote: String(l.lote || '').trim(), validade: l.validade || '' };
     }) });
   });
@@ -1620,7 +1621,7 @@ function linhasTabela(s) {
     var acao = '';
     if (!enc && (l.c1 != null || l.c2 != null || l.c3 != null)) acao = '<button class="g-btn mini' + (urgente ? ' forte' : '') + '" data-acao="decidir" data-f="' + l.ficha + '" data-p="' + esc(l.id || '') + '">' + (l.status === 'Decisão do auditor' ? 'Decidir' : l.faltaMotivo ? 'Causa' : 'Abrir') + '</button>';
     var g = grupoDe(l);
-    return '<tr class="' + (urgente ? 'urg' : '') + '"><td class="n">' + String(l.ficha).padStart(3, '0') + '</td><td><b>' + (l.descricao ? esc(l.descricao) : '<span class="g-traco">—</span>') + '</b></td><td>' + esc(l.locais && l.locais.length ? l.locais.join(' / ') : (l.local || '')) + '</td>' +
+    return '<tr class="' + (urgente ? 'urg' : '') + '"><td class="n">' + esc(fichaTxt(l.ficha).slice(6)) + '</td><td><b>' + (l.descricao ? esc(l.descricao) : '<span class="g-traco">—</span>') + '</b></td><td>' + esc(l.locais && l.locais.length ? l.locais.join(' / ') : (l.local || '')) + '</td>' +
       '<td class="n">' + n(l.c1) + '</td><td class="n">' + n(l.c2) + '</td><td class="n">' + n(l.c3) + '</td><td class="n"><b>' + n(l.aceita) + '</b>' + (l.nGrupo > 1 ? (l.subordinada ? '<div class="g-traco" style="font-size:11px">parte do produto (ficha ' + String(l.lider).padStart(3, '0') + ')</div>' : '<div class="g-traco" style="font-size:11px">' + (l.aguardaGrupo ? 'soma de ' + l.nGrupo + ' fichas: aguardando todas' : 'soma de ' + l.nGrupo + ' fichas = ' + l.totalProduto) + '</div>') : '') + '</td>' +
       '<td class="n">' + (l.saldoInformado ? l.saldo : '<span class="g-traco" title="Sem saldo na aba Esperado">0*</span>') + '</td>' +
       '<td class="n ' + (l.ajuste < 0 ? 'ruim' : '') + '">' + (l.ajuste == null ? n(null) : sinal(l.ajuste)) + '</td>' +
@@ -1664,7 +1665,7 @@ function painelEquipe(s) {
   var L = r.L;
   h += card('Fichas', null, '<div class="g-tab-wrap"><table class="g-tab"><thead><tr><th>Ficha</th><th>Contagens feitas</th><th>Situação</th></tr></thead><tbody>' + (L.length ? L.map(function (l) {
     var g = grupoDe(l);
-    return '<tr><td class="n">' + String(l.ficha).padStart(3, '0') + '</td><td><div class="marcas">' +
+    return '<tr><td class="n">' + esc(fichaTxt(l.ficha).slice(6)) + '</td><td><div class="marcas">' +
       [1, 2, 3].map(function (n) { var f = l.feitas.indexOf(n) >= 0; return '<span class="' + (f ? 'feito' : '') + '">' + n + 'ª</span>'; }).join('') + '</div></td><td><span class="g-sit"><i style="background:' + COR_GRUPO[g] + '"></i>' + esc(l.status) + '</span></td></tr>';
   }).join('') : '<tr><td colspan="3" class="pn-vazio">Nenhuma ficha.</td></tr>') + '</tbody></table></div>', 'c12');
   h += historicoHtml(s) + '</div></div>';
