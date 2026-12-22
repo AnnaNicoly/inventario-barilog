@@ -680,7 +680,7 @@ function irPara(tela) {
   window.scrollTo(0, 0);
   if (tela === 'contagem') telaContagem(true);
   else if (tela === 'produtos') telaProdutos(true);
-  else if (tela === 'painel') { E.animarPainel = true; telaPainel(true); E.timerPainel = setInterval(function () { if (!document.hidden && E.tela === 'painel' && !el('modal-raiz').innerHTML) telaPainel(false); }, 30000); }
+  else if (tela === 'painel') { E.animarPainel = true; E.filtroPainel = 'todas'; E.buscaPainel = ''; E.slicer = {}; telaPainel(true); E.timerPainel = setInterval(function () { if (!document.hidden && E.tela === 'painel' && !el('modal-raiz').innerHTML) telaPainel(false); }, 30000); }
   else if (tela === 'ajustes') telaAjustes();
 }
 
@@ -1391,7 +1391,9 @@ function slicerOk(l, ignorar) {
 }
 
 function calcBI(linhas, ignorar) {
-  var L = linhas.filter(function (l) { return slicerOk(l, ignorar); });
+  // Fichas em branco (ninguém usou) não entram nas contas nem nos gráficos.
+  var L = linhas.filter(function (l) { return (l.feitas || []).length && slicerOk(l, ignorar); });
+  var fs = {}; // por ficha: uma ficha pode ter vários produtos
   var r = { fichas: L.length, finais: 0, semDiv: 0, diverg: 0, faltaMotivo: 0, valor: 0, faltas: 0, sobras: 0, semCusto: 0,
     rod: { 1: 0, 2: 0, 3: 0 }, terceiraNec: 0, status: {}, grupos: {}, resultados: {}, locais: {}, causas: {}, prod: [], L: L };
   L.forEach(function (l) {
@@ -1399,8 +1401,10 @@ function calcBI(linhas, ignorar) {
     var g = grupoDe(l); r.grupos[g] = (r.grupos[g] || 0) + 1;
     var rs = resultadoDe(l); r.resultados[rs] = (r.resultados[rs] || 0) + 1;
     var feitas = l.feitas || [];
-    feitas.forEach(function (n) { r.rod[n]++; });
-    if (feitas.indexOf(3) >= 0 || l.status === 'Aguardando 3ª contagem') r.terceiraNec++;
+    var fi = fs[l.ficha] = fs[l.ficha] || { fim: true, rod: {}, t: false };
+    if (!FINAL[l.status]) fi.fim = false;
+    feitas.forEach(function (n) { fi.rod[n] = 1; });
+    if (feitas.indexOf(3) >= 0 || l.status === 'Aguardando 3ª contagem') fi.t = true;
     var loc = l.local || 'Sem local';
     var lc = r.locais[loc] = r.locais[loc] || { nome: loc, fichas: 0, finais: 0, semDiv: 0, grupos: {} };
     lc.fichas++; lc.grupos[g] = (lc.grupos[g] || 0) + 1;
@@ -1416,6 +1420,11 @@ function calcBI(linhas, ignorar) {
     if (l.valor == null) r.semCusto++;
     else { cc.valor += l.valor; r.valor += l.valor; if (l.valor < 0) r.faltas += l.valor; else r.sobras += l.valor; }
     r.prod.push(l);
+  });
+  r.nFichas = 0; r.nFinais = 0;
+  Object.keys(fs).forEach(function (k) {
+    r.nFichas++; if (fs[k].fim) r.nFinais++; if (fs[k].t) r.terceiraNec++;
+    [1, 2, 3].forEach(function (n) { if (fs[k].rod[n]) r.rod[n]++; });
   });
   r.acur = r.finais ? Math.round(r.semDiv / r.finais * 1000) / 10 : null;
   ['valor', 'faltas', 'sobras'].forEach(function (k) { r[k] = Math.round(r[k] * 100) / 100; });
@@ -1456,7 +1465,7 @@ function rosca(itens, total, centro, centroRot, k) {
   itens.forEach(function (it) {
     if (!it.n) return;
     var a1 = a0 + it.n / total * Math.PI * 2;
-    var d = it.nome + ': ' + plural(it.n, 'ficha', 'fichas') + ' (' + Math.round(it.n / total * 100) + '%)';
+    var d = it.nome + ': ' + plural(it.n, 'produto', 'produtos') + ' (' + Math.round(it.n / total * 100) + '%)';
     svg += '<path class="g-fatia' + ativo(k, it.nome) + '"' + fx(k, it.nome) + dica(d) + ' d="' + arcoPath(cx, cy, R, ri, a0, it.n === total ? a0 + Math.PI * 2 - 0.0001 : a1) + '" fill="' + it.cor + '" stroke="#fff" stroke-width="2"/>';
     a0 = a1;
   });
@@ -1490,7 +1499,7 @@ function empilhado(r) {
     h += '<div class="g-stack-l' + ativo('local', l.nome) + '"><button class="g-stack-n"' + fx('local', l.nome) + dica('Filtrar ' + l.nome) + '>' + esc(l.nome) + '</button><span class="g-stack-t"><span class="g-stack-b cresce" style="width:' + (l.fichas / max * 100).toFixed(1) + '%">';
     GRUPOS.forEach(function (g) {
       var n = l.grupos[g.nome] || 0; if (!n) return;
-      h += '<span class="g-seg' + ativo('grupo', g.nome) + '"' + fx('grupo', g.nome) + dica(l.nome + ' · ' + g.nome + ': ' + plural(n, 'ficha', 'fichas')) + ' style="flex:' + n + ';background:' + g.cor + ';color:' + (g.nome === 'Não iniciada' || g.nome === 'Em contagem' ? '#1F2937' : '#fff') + '">' + (n / max > .06 ? n : '') + '</span>';
+      h += '<span class="g-seg' + ativo('grupo', g.nome) + '"' + fx('grupo', g.nome) + dica(l.nome + ' · ' + g.nome + ': ' + plural(n, 'produto', 'produtos')) + ' style="flex:' + n + ';background:' + g.cor + ';color:' + (g.nome === 'Não iniciada' || g.nome === 'Em contagem' ? '#1F2937' : '#fff') + '">' + (n / max > .06 ? n : '') + '</span>';
     });
     h += '</span></span><span class="g-stack-v"><b>' + Math.round(concl / l.fichas * 100) + '%</b> concluído<small>' + concl + ' de ' + l.fichas + '</small></span></div>';
   });
@@ -1542,13 +1551,13 @@ function painelAuditor(s) {
   var r = calcBI(s.linhas);
   var naMeta = r.acur != null && r.acur >= meta;
   var dif = r.acur == null ? null : Math.round((r.acur - meta) * 10) / 10;
-  var pAc = r.fichas ? r.finais / r.fichas : 0;
+  var pAc = r.nFichas ? r.nFinais / r.nFichas : 0;
   var pend = r.L.filter(function (l) { return l.status === 'Decisão do auditor' || l.faltaMotivo; });
 
   h += '<div class="g-kpis">';
   h += kpi('Acuracidade', gauge(r.acur, meta) + '<div class="g-kpi-n ' + (r.acur == null ? '' : naMeta ? 'bom' : 'ruim') + '">' + (dif == null ? 'Meta ' + pct(meta) : (dif >= 0 ? '+' : '−') + String(Math.abs(dif)).replace('.', ',') + ' p.p. da meta de ' + pct(meta)) + '</div>', 'destaque');
-  h += kpi('Fichas concluídas', '<div class="g-kpi-l">' + anel(pAc, '#2B4A85', Math.round(pAc * 100) + '%', 72) + '<div><div class="g-kpi-v">' + r.finais + '<small> de ' + r.fichas + '</small></div><div class="g-kpi-n">' + plural(r.fichas - r.finais, 'ficha em aberto', 'fichas em aberto') + '</div></div></div>');
-  h += kpi('Divergências', '<div class="g-kpi-v">' + r.diverg + '</div><div class="g-kpi-n">' + (r.finais ? Math.round(r.diverg / r.finais * 100) + '% das concluídas' : '—') + '</div><div class="g-mini"><span class="cresce" style="width:' + (r.finais ? r.diverg / r.finais * 100 : 0) + '%;background:#E07A2E"></span></div>');
+  h += kpi('Fichas concluídas', '<div class="g-kpi-l">' + anel(pAc, '#2B4A85', Math.round(pAc * 100) + '%', 72) + '<div><div class="g-kpi-v">' + r.nFinais + '<small> de ' + r.nFichas + '</small></div><div class="g-kpi-n">' + plural(r.L.length, 'produto contado', 'produtos contados') + (R.pendentes ? '<br>' + plural(R.pendentes, 'ficha em branco', 'fichas em branco') : '') + '</div></div></div>');
+  h += kpi('Divergências', '<div class="g-kpi-v">' + r.diverg + '</div><div class="g-kpi-n">' + (r.finais ? Math.round(r.diverg / r.finais * 100) + '% dos ' + plural(r.finais, 'produto', 'produtos') : '—') + '</div><div class="g-mini"><span class="cresce" style="width:' + (r.finais ? r.diverg / r.finais * 100 : 0) + '%;background:#E07A2E"></span></div>');
   var tot = Math.abs(r.faltas) + r.sobras;
   h += kpi('Valor ajustado', '<div class="g-kpi-v ' + (r.valor < 0 ? 'ruim' : '') + '">' + moedaTile(r.valor) + '</div><div class="g-split"><span class="cresce" style="flex:' + (Math.abs(r.faltas) || 0.0001) + ';background:#E07A2E" data-tip="Faltas ' + moedaCurta(r.faltas) + '"></span><span style="flex:' + (r.sobras || 0.0001) + ';background:#2B4A85" data-tip="Sobras ' + moedaCurta(r.sobras) + '"></span></div><div class="g-kpi-n">Faltas ' + moedaTile(r.faltas) + ' · Sobras ' + moedaTile(r.sobras) + (r.semCusto ? ' · ' + plural(r.semCusto, 'sem custo', 'sem custo') : '') + '</div>');
   h += kpi('Pendências', '<div class="g-kpi-v ' + (pend.length ? 'ruim' : '') + '">' + pend.length + '</div><div class="g-kpi-n">' + plural(r.grupos['Com o auditor'] || 0, 'decisão do auditor', 'decisões do auditor') + ' · ' + plural(r.faltaMotivo, 'sem causa', 'sem causa') + '<br>' + plural(r.grupos['Aguardando 3ª'] || 0, 'ficha aguarda', 'fichas aguardam') + ' a 3ª contagem</div>');
@@ -1557,8 +1566,8 @@ function painelAuditor(s) {
   var rl = calcBI(s.linhas, 'local'), rg = calcBI(s.linhas, 'grupo'), rr = calcBI(s.linhas, 'resultado'), rc = calcBI(s.linhas, 'causa');
   var rLoc = calcBI(s.linhas, 'local'); rLoc.grupos = rg.grupos;
   h += '<div class="g-grade">';
-  h += card('Situação das fichas por local', 'Clique em um local ou em uma situação para filtrar', empilhado(rl), 'c8');
-  h += card('Resultado da contagem', 'Fichas concluídas com e sem divergência', rosca(RESULTADOS.map(function (x) { return { nome: x.nome, cor: x.cor, n: rr.resultados[x.nome] || 0 }; }), rr.fichas, rr.acur == null ? '—' : String(rr.acur).replace('.', ',') + '%', 'acuracidade', 'resultado'), 'c4');
+  h += card('Produtos contados por local', 'Clique em um local ou em uma situação para filtrar', empilhado(rl), 'c8');
+  h += card('Resultado da contagem', 'Produtos com e sem divergência', rosca(RESULTADOS.map(function (x) { return { nome: x.nome, cor: x.cor, n: rr.resultados[x.nome] || 0 }; }), rr.fichas, rr.acur == null ? '—' : String(rr.acur).replace('.', ',') + '%', 'acuracidade', 'resultado'), 'c4');
   var locs = Object.keys(rl.locais).map(function (k) { return rl.locais[k]; }).filter(function (l) { return l.finais; }).sort(function (a, b) { return a.semDiv / a.finais - b.semDiv / b.finais; });
   h += card('Acuracidade por local', 'Itens concluídos sem divergência', barrasH(locs.map(function (l) {
     var a = Math.round(l.semDiv / l.finais * 1000) / 10;
@@ -1569,7 +1578,7 @@ function painelAuditor(s) {
   h += card('Valor ajustado por causa', 'Onde está a perda', barrasH(causas.map(function (c) {
     return { nome: c.nome, p: maxC ? Math.abs(c.valor) / maxC * 100 : 0, texto: moedaTile(c.valor), cor: c.nome === 'Sem causa informada' ? '#9AA4B2' : '#E07A2E', dica: c.nome + ': ' + moedaCurta(c.valor) + ' em ' + plural(c.itens, 'item', 'itens') };
   }), 'causa'), 'c4');
-  var eqs = [[1, r.rod[1], r.fichas], [2, r.rod[2], r.fichas], [3, r.rod[3], r.terceiraNec]];
+  var eqs = [[1, r.rod[1], r.nFichas], [2, r.rod[2], r.nFichas], [3, r.rod[3], r.terceiraNec]];
   h += card('Andamento por equipe', 'Fichas contadas em cada etapa', '<div class="g-aneis">' + eqs.map(function (d) {
     var p = d[2] ? d[1] / d[2] : 0;
     return '<div' + dica(d[0] + 'ª contagem: ' + d[1] + ' de ' + d[2] + ' fichas') + '>' + anel(p, ['#2B4A85', '#4FA3E3', '#E07A2E'][d[0] - 1], d[2] ? Math.round(p * 100) + '%' : '—', 88) + '<b>Equipe ' + d[0] + '</b><small>' + d[0] + 'ª contagem<br>' + d[1] + ' de ' + plural(d[2], 'ficha', 'fichas') + '</small></div>';
@@ -1588,8 +1597,9 @@ function painelAuditor(s) {
 
   // Tabela
   var filtros = '<div class="filtros g-tabs">';
-  [['todas', 'Todas'], ['decidir', 'Para decidir'], ['terceira', 'Aguardando 3ª'], ['divergentes', 'Divergentes'], ['abertas', 'Em aberto']].forEach(function (f) {
-    filtros += '<button class="filtro" data-filtro-painel="' + f[0] + '" aria-pressed="' + (E.filtroPainel === f[0]) + '">' + f[1] + '</button>';
+  var cont = function (fn) { return r.L.filter(fn).length; };
+  [['todas', 'Todas', r.L.length], ['decidir', 'Para decidir', pend.length], ['terceira', 'Aguardando 3ª', cont(function (l) { return l.status === 'Aguardando 3ª contagem'; })], ['divergentes', 'Divergentes', cont(function (l) { return l.divergencia; })], ['abertas', 'Em aberto', cont(function (l) { return !FINAL[l.status]; })], ['branco', 'Em branco', s.linhas.filter(function (l) { return !(l.feitas || []).length; }).length]].forEach(function (f) {
+    filtros += '<button class="filtro" data-filtro-painel="' + f[0] + '" aria-pressed="' + (E.filtroPainel === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>';
   });
   filtros += '</div>';
   var busca = '<label class="campo-busca g-busca">' + ICONE_BUSCA + '<input id="busca-painel" type="search" placeholder="Buscar ficha ou produto" aria-label="Buscar ficha ou produto" value="' + esc(E.buscaPainel) + '"></label>';
@@ -1602,6 +1612,8 @@ function filtrarLinhas(s) {
   var b = norm(E.buscaPainel);
   return s.linhas.filter(function (l) {
     if (!slicerOk(l)) return false;
+    if (!(l.feitas || []).length && E.filtroPainel !== 'branco') return false;
+    if (E.filtroPainel === 'branco' && (l.feitas || []).length) return false;
     if (E.filtroPainel === 'decidir' && !(l.status === 'Decisão do auditor' || l.faltaMotivo)) return false;
     if (E.filtroPainel === 'terceira' && l.status !== 'Aguardando 3ª contagem') return false;
     if (E.filtroPainel === 'divergentes' && !l.divergencia) return false;
@@ -1646,17 +1658,17 @@ function painelEquipe(s) {
   if (!R.fichas) return h + '<div class="info-box">O auditor ainda não gerou as fichas deste inventário.</div></div>';
   h += '<div class="g-aviso">Visão da equipe: as quantidades ficam ocultas para a contagem ser às cegas. O resultado completo aparece em <b>Ajustes &gt; Modo auditor</b>.</div>';
   h += barraFiltros(s);
-  var r = calcBI(s.linhas), pAc = r.fichas ? r.finais / r.fichas : 0;
+  var r = calcBI(s.linhas), pAc = r.nFichas ? r.nFinais / r.nFichas : 0;
   var nomes = R.pessoasAgora.map(function (p) { return p.nome; });
   h += '<div class="g-kpis">';
-  h += kpi('Fichas concluídas', '<div class="g-kpi-l">' + anel(pAc, '#2B4A85', Math.round(pAc * 100) + '%', 72) + '<div><div class="g-kpi-v">' + r.finais + '<small> de ' + r.fichas + '</small></div></div></div>');
+  h += kpi('Fichas concluídas', '<div class="g-kpi-l">' + anel(pAc, '#2B4A85', Math.round(pAc * 100) + '%', 72) + '<div><div class="g-kpi-v">' + r.nFinais + '<small> de ' + r.nFichas + '</small></div></div></div>');
   h += kpi('Em contagem', '<div class="g-kpi-v">' + (r.grupos['Em contagem'] || 0) + '</div><div class="g-kpi-n">falta a 1ª ou a 2ª contagem</div>');
   h += kpi('Aguardando 3ª', '<div class="g-kpi-v">' + (r.grupos['Aguardando 3ª'] || 0) + '</div><div class="g-kpi-n">para a Equipe 3</div>');
   h += kpi('Com o auditor', '<div class="g-kpi-v">' + (r.grupos['Com o auditor'] || 0) + '</div><div class="g-kpi-n">nenhuma contagem bateu</div>');
   h += kpi('Contando agora', '<div class="g-kpi-v">' + R.pessoasAgora.length + '</div><div class="g-kpi-n">' + (nomes.length ? esc(nomes.join(', ')) : 'ninguém nos últimos 15 min') + '</div>');
   h += '</div>';
   var rl = calcBI(s.linhas, 'local'); rl.grupos = calcBI(s.linhas, 'grupo').grupos;
-  var eqs = [[1, r.rod[1], r.fichas], [2, r.rod[2], r.fichas], [3, r.rod[3], r.terceiraNec]];
+  var eqs = [[1, r.rod[1], r.nFichas], [2, r.rod[2], r.nFichas], [3, r.rod[3], r.terceiraNec]];
   h += '<div class="g-grade">' + card('Situação das fichas por local', 'Clique em um local ou em uma situação para filtrar', empilhado(rl), 'c8');
   h += card('Andamento por equipe', 'Fichas contadas em cada etapa', '<div class="g-aneis col">' + eqs.map(function (d) {
     var p = d[2] ? d[1] / d[2] : 0;
